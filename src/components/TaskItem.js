@@ -3,21 +3,25 @@
 // Props (los datos que recibe desde la pantalla):
 //   task      -> { id, text, done }
 //   onToggle  -> función que se llama al tocar la casilla
+//   readOnly  -> true en días pasados: sin casilla y sin poder tocar nada
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function TaskItem({ task, onToggle }) {
+export default function TaskItem({ task, onToggle, readOnly = false }) {
   return (
     <View style={styles.fila}>
-      {/* Pressable = cualquier cosa que se pueda tocar */}
-      <Pressable
-        onPress={onToggle}
-        hitSlop={10} // agranda la zona táctil 10px alrededor, más fácil de tocar
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: task.done }}
-      >
-        <Text style={styles.casilla}>{task.done ? '☑' : '☐'}</Text>
-      </Pressable>
+      {/* En días pasados NO dibujamos la casilla: solo el texto. */}
+      {!readOnly && (
+        // Pressable = cualquier cosa que se pueda tocar
+        <Pressable
+          onPress={onToggle}
+          hitSlop={10} // agranda la zona táctil 10px alrededor, más fácil de tocar
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: task.done }}
+        >
+          <Text style={styles.casilla}>{task.done ? '☑' : '☐'}</Text>
+        </Pressable>
+      )}
 
       {/* Si está hecho, se le aplica también el estilo "hecho" (tachado) */}
       <Text style={[styles.texto, task.done && styles.hecho]}>{task.text}</Text>
