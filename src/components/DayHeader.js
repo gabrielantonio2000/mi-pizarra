@@ -9,6 +9,8 @@
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { colors, fonts } from '../theme';
+
 export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
   return (
     <View style={styles.contenedor}>
@@ -49,24 +51,28 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   flecha: {
-    fontSize: 28,
+    fontSize: 26,
     paddingHorizontal: 8,
+    color: colors.chalk,
   },
   fecha: {
-    fontSize: 26,
-    fontWeight: 'bold',
+    fontFamily: fonts.chalk,
+    fontSize: 34,
+    color: colors.chalk,
   },
   botonHoy: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#999',
+    paddingHorizontal: 18,
+    paddingVertical: 2,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.chalkYellow,
   },
   apagado: {
-    opacity: 0.3,
+    opacity: 0.25,
   },
   botonHoyTexto: {
-    fontSize: 16,
+    fontFamily: fonts.chalk,
+    fontSize: 20,
+    color: colors.chalkYellow,
   },
 });

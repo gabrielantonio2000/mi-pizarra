@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { colors, fonts } from '../theme';
+
 export default function AddTaskInput({ onAdd }) {
   // "texto" es lo que hay escrito; "setTexto" lo cambia y redibuja el componente.
   const [texto, setTexto] = useState('');
@@ -23,6 +25,9 @@ export default function AddTaskInput({ onAdd }) {
         value={texto}
         onChangeText={setTexto} // cada letra que escribes actualiza "texto"
         placeholder="Escribe un pendiente…"
+        placeholderTextColor={colors.chalkDim}
+        cursorColor={colors.chalk}
+        selectionColor={colors.chalkDim}
         returnKeyType="done"
         onSubmitEditing={agregar} // la tecla "Listo" del teclado también agrega
         submitBehavior="submit" // el teclado no se cierra: puedes escribir varios seguidos
@@ -42,20 +47,23 @@ const styles = StyleSheet.create({
   },
   campo: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: '#999',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 18,
+    borderBottomWidth: 2, // solo una línea abajo, como un renglón dibujado con tiza
+    borderBottomColor: colors.chalkDim,
+    paddingHorizontal: 4,
+    fontFamily: fonts.chalk,
+    fontSize: 22,
+    color: colors.chalk,
   },
   boton: {
     width: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: '#ddd',
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: colors.chalk,
   },
   botonTexto: {
     fontSize: 24,
+    color: colors.chalk,
   },
 });

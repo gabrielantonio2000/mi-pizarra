@@ -9,10 +9,12 @@ import { FlatList, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AddTaskInput from '../components/AddTaskInput';
+import ChalkboardFrame from '../components/ChalkboardFrame';
 import DayHeader from '../components/DayHeader';
 import EditTaskModal from '../components/EditTaskModal';
 import TaskItem from '../components/TaskItem';
 import { addTask, deleteTask, getTasks, toggleTask, updateTaskText } from '../storage/tasks';
+import { colors, fonts } from '../theme';
 import { addDays, formatDayLabel, getDayStatus, todayKey } from '../utils/dates';
 
 export default function DayScreen() {
@@ -67,36 +69,38 @@ export default function DayScreen() {
 
   return (
     <SafeAreaView style={styles.pantalla}>
-      <DayHeader
-        label={formatDayLabel(dateKey)}
-        isToday={status === 'today'}
-        onPrev={irAnterior}
-        onNext={irSiguiente}
-        onToday={irHoy}
-      />
+      <ChalkboardFrame>
+        <DayHeader
+          label={formatDayLabel(dateKey)}
+          isToday={status === 'today'}
+          onPrev={irAnterior}
+          onNext={irSiguiente}
+          onToday={irHoy}
+        />
 
-      {/* En días pasados no se puede agregar: mostramos un aviso en su lugar */}
-      {esPasado ? (
-        <Text style={styles.aviso}>Día pasado · solo lectura</Text>
-      ) : (
-        <AddTaskInput onAdd={handleAdd} />
-      )}
-
-      {/* FlatList dibuja listas largas de forma eficiente */}
-      <FlatList
-        data={tasks}
-        keyExtractor={(task) => task.id}
-        renderItem={({ item }) => (
-          <TaskItem
-            task={item}
-            readOnly={esPasado}
-            onToggle={() => handleToggle(item.id)}
-            onEdit={() => setEditando(item)}
-          />
+        {/* En días pasados no se puede agregar: mostramos un aviso en su lugar */}
+        {esPasado ? (
+          <Text style={styles.aviso}>Día pasado · solo lectura</Text>
+        ) : (
+          <AddTaskInput onAdd={handleAdd} />
         )}
-        ListEmptyComponent={<Text style={styles.vacio}>Sin pendientes para este día</Text>}
-        keyboardShouldPersistTaps="handled" // permite tocar casillas con el teclado abierto
-      />
+
+        {/* FlatList dibuja listas largas de forma eficiente */}
+        <FlatList
+          data={tasks}
+          keyExtractor={(task) => task.id}
+          renderItem={({ item }) => (
+            <TaskItem
+              task={item}
+              readOnly={esPasado}
+              onToggle={() => handleToggle(item.id)}
+              onEdit={() => setEditando(item)}
+            />
+          )}
+          ListEmptyComponent={<Text style={styles.vacio}>Sin pendientes para este día</Text>}
+          keyboardShouldPersistTaps="handled" // permite tocar casillas con el teclado abierto
+        />
+      </ChalkboardFrame>
 
       {/* El modal solo existe mientras hay un pendiente en edición */}
       {editando && (
@@ -114,19 +118,21 @@ export default function DayScreen() {
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
-    paddingHorizontal: 20,
-    backgroundColor: '#fff',
+    padding: 10,
+    backgroundColor: colors.wall,
   },
   aviso: {
     textAlign: 'center',
-    fontStyle: 'italic',
-    opacity: 0.6,
+    fontFamily: fonts.chalk,
+    fontSize: 18,
+    color: colors.chalkYellow,
     paddingVertical: 12,
   },
   vacio: {
     textAlign: 'center',
     marginTop: 40,
-    opacity: 0.5,
-    fontSize: 16,
+    fontFamily: fonts.chalk,
+    fontSize: 20,
+    color: colors.chalkDim,
   },
 });

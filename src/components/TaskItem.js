@@ -8,6 +8,8 @@
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { colors, fonts } from '../theme';
+
 export default function TaskItem({ task, onToggle, onEdit, readOnly = false }) {
   return (
     <View style={styles.fila}>
@@ -42,15 +44,18 @@ const styles = StyleSheet.create({
   },
   casilla: {
     fontSize: 26,
+    color: colors.chalk,
   },
   zonaTexto: {
     flex: 1, // la zona tocable ocupa todo el ancho que sobra
   },
   texto: {
-    fontSize: 18,
+    fontFamily: fonts.chalk,
+    fontSize: 22,
+    color: colors.chalk,
   },
   hecho: {
     textDecorationLine: 'line-through',
-    opacity: 0.5,
+    color: colors.chalkDim,
   },
 });

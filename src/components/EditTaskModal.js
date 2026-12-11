@@ -12,6 +12,8 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { colors, fonts } from '../theme';
+
 export default function EditTaskModal({ task, onSave, onDelete, onClose }) {
   // Copia local del texto: lo que escribes aquí no toca la lista hasta "Guardar".
   const [texto, setTexto] = useState(task.text);
@@ -49,6 +51,8 @@ export default function EditTaskModal({ task, onSave, onDelete, onClose }) {
             autoFocus // abre el teclado al aparecer
             multiline
             selectTextOnFocus
+            cursorColor={colors.chalk}
+            selectionColor={colors.chalkDim}
           />
 
           <View style={styles.botones}>
@@ -78,27 +82,32 @@ export default function EditTaskModal({ task, onSave, onDelete, onClose }) {
 const styles = StyleSheet.create({
   fondo: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-start', // la tarjeta arriba, para que el teclado no la tape
     paddingTop: 120,
     paddingHorizontal: 20,
   },
   tarjeta: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: colors.boardDark,
+    borderWidth: 8, // marco de madera
+    borderColor: colors.wood,
+    borderRadius: 10,
     padding: 20,
     gap: 16,
   },
   titulo: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: fonts.chalk,
+    fontSize: 26,
+    color: colors.chalk,
   },
   campo: {
-    borderWidth: 1,
-    borderColor: '#999',
+    borderWidth: 2,
+    borderColor: colors.chalkDim,
     borderRadius: 8,
     padding: 12,
-    fontSize: 18,
+    fontFamily: fonts.chalk,
+    fontSize: 22,
+    color: colors.chalk,
     minHeight: 60,
     textAlignVertical: 'top',
   },
@@ -117,20 +126,22 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   botonTexto: {
-    fontSize: 16,
+    fontFamily: fonts.chalk,
+    fontSize: 20,
+    color: colors.chalk,
   },
   borrar: {
-    borderWidth: 1,
-    borderColor: '#c0392b',
+    borderWidth: 2,
+    borderColor: colors.chalkRed,
   },
   borrarTexto: {
-    color: '#c0392b',
+    color: colors.chalkRed,
   },
   guardar: {
-    backgroundColor: '#333',
+    backgroundColor: colors.chalk,
   },
   guardarTexto: {
-    color: '#fff',
+    color: colors.boardDark, // texto verde sobre botón de tiza
   },
   apagado: {
     opacity: 0.4,
