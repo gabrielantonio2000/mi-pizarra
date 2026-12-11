@@ -1,0 +1,128 @@
+# 🟩 Mi Pizarra
+
+App de pendientes **por día** para Android, con estilo de pizarra escolar (fondo verde, letra de tiza y marco de madera) y un **widget** para la pantalla de inicio.
+
+Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero funciona en cualquier Android 7.0 o superior.
+
+## ✨ Funciones
+
+- **Una lista por día**: cada día ("Jueves 10 dic") tiene sus propios pendientes.
+- **Navegación** entre días con ◀ ▶ y botón **Hoy**.
+- **Agregar** escribiendo directo en la app; se guarda en el día que estás viendo.
+- **Marcar como hecho** con ☐ / ☑ (el texto queda tachado).
+- **Editar o borrar** tocando el pendiente (ventana con confirmación al borrar).
+- **Días pasados de solo lectura**: los pendientes no cumplidos se muestran sin casilla y los cumplidos tachados. Nada pasa automáticamente al día siguiente.
+- **Días futuros**: puedes planear desde ya (agregar, editar, marcar y borrar).
+- **Widget** con los pendientes de hoy:
+  - Marcar como hechos desde el widget.
+  - Botón **＋** que abre la app lista para escribir.
+  - Tocar la fecha abre la app.
+  - Se actualiza al hacer cambios en la app y al cambiar de día.
+- **Sin internet ni cuentas**: todo se guarda en el teléfono.
+
+## 🛠️ Tecnologías
+
+| | |
+|---|---|
+| [React Native](https://reactnative.dev/) + [Expo](https://expo.dev/) (SDK 58) | Base de la app, en JavaScript |
+| [react-native-android-widget](https://github.com/sAleksovski/react-native-android-widget) | Widget de pantalla de inicio |
+| [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/) | Almacenamiento local |
+| [react-native-safe-area-context](https://github.com/AppAndFlow/react-native-safe-area-context) | Respetar las barras del sistema |
+| [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) (Google Fonts) | Letra tipo tiza |
+
+> Usa un **development build** (no Expo Go), porque el widget necesita código nativo.
+
+## 📁 Estructura
+
+```
+mi-pizarra/
+├── App.js                  # Carga la fuente y escucha el enlace del botón ＋ del widget
+├── index.js                # Registra la app y el manejador del widget
+├── app.json                # Configuración de Expo, del widget y del esquema mipizarra://
+└── src/
+    ├── screens/
+    │   └── DayScreen.js        # Pantalla principal: un día y sus pendientes
+    ├── components/
+    │   ├── DayHeader.js        # ◀ fecha ▶ y botón Hoy
+    │   ├── AddTaskInput.js     # Campo para escribir un pendiente
+    │   ├── TaskItem.js         # Un pendiente con su casilla
+    │   ├── EditTaskModal.js    # Ventana para editar o borrar
+    │   └── ChalkboardFrame.js  # Marco de madera y pizarrón
+    ├── storage/
+    │   └── tasks.js            # Guardar y leer pendientes por día
+    ├── utils/
+    │   └── dates.js            # Fechas: claves AAAA-MM-DD, pasado/hoy/futuro, etiquetas
+    ├── widget/
+    │   ├── PizarraWidget.js    # Cómo se ve el widget
+    │   ├── widgetTaskHandler.js# Qué pasa al tocar el widget (corre en segundo plano)
+    │   └── updateWidget.js     # La app pide redibujar el widget
+    └── theme.js                # Colores y fuente en un solo lugar
+```
+
+Los datos se guardan en AsyncStorage bajo una sola clave, con una lista por fecha:
+
+```json
+{
+  "2026-12-10": [{ "id": "k3x9a", "text": "Comprar pan", "done": false }]
+}
+```
+
+## 🚀 Cómo ejecutarla
+
+### Requisitos
+
+- [Node.js](https://nodejs.org/) (LTS o más reciente)
+- JDK 17 (por ejemplo [Azul Zulu](https://www.azul.com/downloads/?package=jdk#zulu))
+- [Android Studio](https://developer.android.com/studio) con el Android SDK
+- Variable de entorno `ANDROID_HOME` apuntando al SDK
+- Un teléfono Android con **depuración USB** activada (en Samsung, desactiva antes el *Bloqueador automático*)
+
+### Pasos
+
+```bash
+git clone https://github.com/gabrielantonio2000/mi-pizarra.git
+cd mi-pizarra
+npm install
+npx expo run:android
+```
+
+Con el teléfono conectado por USB, esto compila la app, la instala y abre Metro: cada cambio en el código aparece en el teléfono en segundos.
+
+### APK final (funciona sin la PC)
+
+```bash
+npx expo run:android --variant release
+```
+
+Instala una versión que lleva todo el código adentro. El archivo queda en `android/app/build/outputs/apk/release/app-release.apk`.
+
+> Esta versión se firma con la clave de depuración: sirve para uso personal, no para publicar en Google Play.
+
+## 🧩 Agregar el widget
+
+1. Mantén presionado un espacio vacío de la pantalla de inicio.
+2. Toca **Widgets** y busca **Mi Pizarra**.
+3. Agrégalo (tamaño recomendado 4×3; se puede redimensionar).
+
+Android actualiza los widgets solo cada 30 minutos como máximo: después de medianoche puede tardar un poco en mostrar la fecha nueva. Abrir la app lo actualiza al instante.
+
+## 🪟 Notas para Windows
+
+Problemas que aparecieron al compilar en Windows y cómo se resolvieron:
+
+- **Rutas con espacios**: instala el SDK en una ruta sin espacios (por ejemplo `C:\Android\Sdk`) y el proyecto también (por ejemplo `C:\dev\mi-pizarra`).
+- **Rutas de más de 260 caracteres** (`ninja: error: mkdir ... No such file or directory`): activa `LongPathsEnabled` en Windows y usa una versión de `ninja` 1.12 o superior en `Android\Sdk\cmake\<versión>\bin`.
+- **Después de instalar una librería nativa**, regenera la carpeta `android/` antes de compilar:
+  ```bash
+  npx expo prebuild --clean --platform android
+  ```
+
+## 🗺️ Ideas a futuro
+
+- Dibujo a mano con S Pen
+- Respaldo y restauración de los datos
+- Ordenar pendientes arrastrándolos
+
+## 📄 Licencia
+
+[MIT](LICENSE)
