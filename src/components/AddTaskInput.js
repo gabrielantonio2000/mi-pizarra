@@ -2,13 +2,14 @@
 //
 // Props:
 //   onAdd -> función que recibe el texto escrito cuando presionas "Agregar"
+//   ref   -> permite a la pantalla poner el foco en el campo (abrir el teclado)
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, fonts } from '../theme';
 
-export default function AddTaskInput({ onAdd }) {
+export default function AddTaskInput({ onAdd, ref }) {
   // "texto" es lo que hay escrito; "setTexto" lo cambia y redibuja el componente.
   const [texto, setTexto] = useState('');
 
@@ -21,6 +22,7 @@ export default function AddTaskInput({ onAdd }) {
   return (
     <View style={styles.contenedor}>
       <TextInput
+        ref={ref}
         style={styles.campo}
         value={texto}
         onChangeText={setTexto} // cada letra que escribes actualiza "texto"

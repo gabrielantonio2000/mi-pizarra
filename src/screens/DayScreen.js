@@ -3,9 +3,13 @@
 // Reglas según el día que estés viendo:
 //   - Pasado: solo lectura. Sin campo para escribir, sin casillas.
 //   - Hoy y futuro: se puede agregar, marcar, editar y borrar.
+//
+// Props:
+//   newTaskSignal -> número que aumenta cada vez que llegas desde el ＋ del widget.
+//                    Al cambiar, la pantalla va a Hoy y abre el teclado.
 
-import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, FlatList, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AddTaskInput from '../components/AddTaskInput';
@@ -16,11 +20,36 @@ import TaskItem from '../components/TaskItem';
 import { addTask, deleteTask, getTasks, toggleTask, updateTaskText } from '../storage/tasks';
 import { colors, fonts } from '../theme';
 import { addDays, formatDayLabel, getDayStatus, todayKey } from '../utils/dates';
+import { updateWidget } from '../widget/updateWidget';
 
-export default function DayScreen() {
+export default function DayScreen({ newTaskSignal = 0 }) {
   const [dateKey, setDateKey] = useState(todayKey()); // el día que estamos viendo
   const [tasks, setTasks] = useState([]); // sus pendientes
   const [editando, setEditando] = useState(null); // pendiente abierto en el modal (o null)
+  const [recargas, setRecargas] = useState(0); // aumentarlo obliga a releer del almacenamiento
+  const inputRef = useRef(null); // "agarra" el campo de texto para abrir el teclado
+
+  // Al volver a la app (por ejemplo, después de marcar algo en el widget),
+  // releemos la lista y refrescamos el widget (por si cambió el día).
+  useEffect(() => {
+    const suscripcion = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') {
+        setRecargas((n) => n + 1);
+        updateWidget();
+      }
+    });
+    updateWidget(); // también al abrir la app
+    return () => suscripcion.remove();
+  }, []);
+
+  // Llegaste desde el ＋ del widget: ir a Hoy y abrir el teclado.
+  useEffect(() => {
+    if (newTaskSignal === 0) return;
+    setDateKey(todayKey());
+    // Pequeña espera para que la pantalla termine de mostrarse antes del teclado
+    const t = setTimeout(() => inputRef.current?.focus(), 400);
+    return () => clearTimeout(t);
+  }, [newTaskSignal]);
 
   // Se recalcula en cada dibujo: 'past', 'today' o 'future'
   const status = getDayStatus(dateKey);
@@ -38,7 +67,7 @@ export default function DayScreen() {
     return () => {
       cancelado = true;
     };
-  }, [dateKey]);
+  }, [dateKey, recargas]);
 
   // ---- Navegación ----
   function irAnterior() {
@@ -52,18 +81,23 @@ export default function DayScreen() {
   }
 
   // ---- Acciones sobre pendientes ----
+  // Después de cada cambio: mostramos la lista nueva y avisamos al widget.
+  function mostrar(lista) {
+    setTasks(lista);
+    updateWidget();
+  }
   async function handleAdd(text) {
-    setTasks(await addTask(dateKey, text));
+    mostrar(await addTask(dateKey, text));
   }
   async function handleToggle(id) {
-    setTasks(await toggleTask(dateKey, id));
+    mostrar(await toggleTask(dateKey, id));
   }
   async function handleSaveEdit(text) {
-    setTasks(await updateTaskText(dateKey, editando.id, text));
+    mostrar(await updateTaskText(dateKey, editando.id, text));
     setEditando(null); // cerramos el modal
   }
   async function handleDelete() {
-    setTasks(await deleteTask(dateKey, editando.id));
+    mostrar(await deleteTask(dateKey, editando.id));
     setEditando(null);
   }
 
@@ -82,7 +116,7 @@ export default function DayScreen() {
         {esPasado ? (
           <Text style={styles.aviso}>Día pasado · solo lectura</Text>
         ) : (
-          <AddTaskInput onAdd={handleAdd} />
+          <AddTaskInput ref={inputRef} onAdd={handleAdd} />
         )}
 
         {/* FlatList dibuja listas largas de forma eficiente */}
