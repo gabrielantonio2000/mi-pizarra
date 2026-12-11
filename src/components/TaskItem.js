@@ -3,11 +3,12 @@
 // Props (los datos que recibe desde la pantalla):
 //   task      -> { id, text, done }
 //   onToggle  -> función que se llama al tocar la casilla
+//   onEdit    -> función que se llama al tocar el texto (abre la ventana de edición)
 //   readOnly  -> true en días pasados: sin casilla y sin poder tocar nada
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function TaskItem({ task, onToggle, readOnly = false }) {
+export default function TaskItem({ task, onToggle, onEdit, readOnly = false }) {
   return (
     <View style={styles.fila}>
       {/* En días pasados NO dibujamos la casilla: solo el texto. */}
@@ -23,8 +24,11 @@ export default function TaskItem({ task, onToggle, readOnly = false }) {
         </Pressable>
       )}
 
-      {/* Si está hecho, se le aplica también el estilo "hecho" (tachado) */}
-      <Text style={[styles.texto, task.done && styles.hecho]}>{task.text}</Text>
+      {/* Tocar el texto abre la edición (en días pasados queda desactivado).
+          Si está hecho, se le aplica también el estilo "hecho" (tachado). */}
+      <Pressable style={styles.zonaTexto} onPress={onEdit} disabled={readOnly}>
+        <Text style={[styles.texto, task.done && styles.hecho]}>{task.text}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -39,8 +43,10 @@ const styles = StyleSheet.create({
   casilla: {
     fontSize: 26,
   },
+  zonaTexto: {
+    flex: 1, // la zona tocable ocupa todo el ancho que sobra
+  },
   texto: {
-    flex: 1, // el texto ocupa todo el ancho que sobra
     fontSize: 18,
   },
   hecho: {

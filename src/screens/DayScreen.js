@@ -2,7 +2,7 @@
 //
 // Reglas según el día que estés viendo:
 //   - Pasado: solo lectura. Sin campo para escribir, sin casillas.
-//   - Hoy y futuro: se puede agregar y marcar.
+//   - Hoy y futuro: se puede agregar, marcar, editar y borrar.
 
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text } from 'react-native';
@@ -10,13 +10,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AddTaskInput from '../components/AddTaskInput';
 import DayHeader from '../components/DayHeader';
+import EditTaskModal from '../components/EditTaskModal';
 import TaskItem from '../components/TaskItem';
-import { addTask, getTasks, toggleTask } from '../storage/tasks';
+import { addTask, deleteTask, getTasks, toggleTask, updateTaskText } from '../storage/tasks';
 import { addDays, formatDayLabel, getDayStatus, todayKey } from '../utils/dates';
 
 export default function DayScreen() {
   const [dateKey, setDateKey] = useState(todayKey()); // el día que estamos viendo
   const [tasks, setTasks] = useState([]); // sus pendientes
+  const [editando, setEditando] = useState(null); // pendiente abierto en el modal (o null)
 
   // Se recalcula en cada dibujo: 'past', 'today' o 'future'
   const status = getDayStatus(dateKey);
@@ -54,6 +56,14 @@ export default function DayScreen() {
   async function handleToggle(id) {
     setTasks(await toggleTask(dateKey, id));
   }
+  async function handleSaveEdit(text) {
+    setTasks(await updateTaskText(dateKey, editando.id, text));
+    setEditando(null); // cerramos el modal
+  }
+  async function handleDelete() {
+    setTasks(await deleteTask(dateKey, editando.id));
+    setEditando(null);
+  }
 
   return (
     <SafeAreaView style={styles.pantalla}>
@@ -77,11 +87,26 @@ export default function DayScreen() {
         data={tasks}
         keyExtractor={(task) => task.id}
         renderItem={({ item }) => (
-          <TaskItem task={item} readOnly={esPasado} onToggle={() => handleToggle(item.id)} />
+          <TaskItem
+            task={item}
+            readOnly={esPasado}
+            onToggle={() => handleToggle(item.id)}
+            onEdit={() => setEditando(item)}
+          />
         )}
         ListEmptyComponent={<Text style={styles.vacio}>Sin pendientes para este día</Text>}
         keyboardShouldPersistTaps="handled" // permite tocar casillas con el teclado abierto
       />
+
+      {/* El modal solo existe mientras hay un pendiente en edición */}
+      {editando && (
+        <EditTaskModal
+          task={editando}
+          onSave={handleSaveEdit}
+          onDelete={handleDelete}
+          onClose={() => setEditando(null)}
+        />
+      )}
     </SafeAreaView>
   );
 }
