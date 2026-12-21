@@ -1,26 +1,83 @@
-// Ventana (modal) para editar el texto de un pendiente o borrarlo.
+// Ventana (modal) para editar un pendiente: texto, recordatorio, mover de día o borrarlo.
 //
 // Solo se dibuja mientras hay un pendiente en edición, así que cada vez que se
-// abre empieza de cero con el texto de ESE pendiente.
+// abre empieza de cero con los datos de ESE pendiente.
+//
+// Todo lo que cambies aquí es un "borrador": no se aplica hasta tocar "Guardar".
 //
 // Props:
-//   task      -> el pendiente que se edita: { id, text, done }
-//   onSave    -> recibe el texto nuevo cuando tocas "Guardar"
+//   task      -> el pendiente que se edita: { id, text, done, reminderTime? }
+//   dateKey   -> el día en que está el pendiente ahora
+//   onSave    -> recibe { text, reminderTime, toKey } cuando tocas "Guardar"
 //   onDelete  -> se llama cuando confirmas "Borrar"
 //   onClose   -> cerrar sin cambios ("Cancelar", tocar fuera o botón atrás de Android)
 
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ensureReminderPermissions, isInFuture, reminderDate, toTimeString } from '../notifications/reminders';
 import { colors, fonts } from '../theme';
+import { formatDayLabel, fromDateKey, toDateKey, todayKey } from '../utils/dates';
 
-export default function EditTaskModal({ task, onSave, onDelete, onClose }) {
-  // Copia local del texto: lo que escribes aquí no toca la lista hasta "Guardar".
+export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose }) {
+  // Borrador local: nada de esto toca la lista hasta "Guardar".
   const [texto, setTexto] = useState(task.text);
+  const [reminderTime, setReminderTime] = useState(task.reminderTime ?? null); // "18:00" o null
+  const [destino, setDestino] = useState(dateKey); // día al que irá el pendiente
+
   const sePuedeGuardar = texto.trim().length > 0;
+  const seMueve = destino !== dateKey;
+
+  // ---- Recordatorio ----
+  function elegirHora() {
+    Keyboard.dismiss(); // cerramos el teclado antes de abrir el reloj
+    // Hora inicial del reloj: la que ya tenía, o la próxima hora en punto.
+    let inicial = new Date();
+    if (reminderTime) {
+      inicial = reminderDate(destino, reminderTime);
+    } else {
+      inicial.setHours(inicial.getHours() + 1, 0, 0, 0);
+    }
+
+    DateTimePickerAndroid.open({
+      value: inicial,
+      mode: 'time',
+      is24Hour: true,
+      onValueChange: async (_evento, fecha) => {
+        const hora = toTimeString(fecha);
+        if (!isInFuture(destino, hora)) {
+          Alert.alert('Esa hora ya pasó', `Elige una hora posterior para ${formatDayLabel(destino)}.`);
+          return;
+        }
+        setReminderTime(hora);
+        await ensureReminderPermissions(); // la primera vez, Android pide permiso
+      },
+    });
+  }
+
+  // ---- Mover a otro día ----
+  function elegirDia() {
+    Keyboard.dismiss();
+    DateTimePickerAndroid.open({
+      value: fromDateKey(destino),
+      mode: 'date',
+      minimumDate: fromDateKey(todayKey()), // no se puede mover al pasado
+      onValueChange: (_evento, fecha) => setDestino(toDateKey(fecha)),
+    });
+  }
 
   function guardar() {
-    if (sePuedeGuardar) onSave(texto);
+    if (!sePuedeGuardar) return;
+    // Si lo mueves a hoy y la hora del recordatorio ya pasó, avisamos en vez de perderlo.
+    if (reminderTime && !isInFuture(destino, reminderTime)) {
+      Alert.alert(
+        'El recordatorio ya pasó',
+        `Las ${reminderTime} de ${formatDayLabel(destino)} ya pasaron. Cambia la hora o quita el recordatorio.`
+      );
+      return;
+    }
+    onSave({ text: texto, reminderTime, toKey: destino });
   }
 
   // Borrar no se puede deshacer, así que preguntamos antes.
@@ -55,6 +112,32 @@ export default function EditTaskModal({ task, onSave, onDelete, onClose }) {
             selectionColor={colors.chalkDim}
           />
 
+          {/* Fila del recordatorio */}
+          <View style={styles.fila}>
+            <Text style={styles.etiqueta}>🔔 {reminderTime ?? 'Sin recordatorio'}</Text>
+            <View style={styles.derecha}>
+              <Pressable onPress={elegirHora} style={styles.botonChico}>
+                <Text style={styles.botonChicoTexto}>{reminderTime ? 'Cambiar' : 'Recordarme'}</Text>
+              </Pressable>
+              {reminderTime && (
+                <Pressable onPress={() => setReminderTime(null)} style={styles.botonChico}>
+                  <Text style={styles.botonChicoTexto}>Quitar</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          {/* Fila del día */}
+          <View style={styles.fila}>
+            <Text style={[styles.etiqueta, seMueve && styles.resaltado]}>
+              📅 {formatDayLabel(destino)}
+            </Text>
+            <Pressable onPress={elegirDia} style={styles.botonChico}>
+              <Text style={styles.botonChicoTexto}>Mover de día</Text>
+            </Pressable>
+          </View>
+          {seMueve && <Text style={styles.nota}>Se moverá al guardar</Text>}
+
           <View style={styles.botones}>
             <Pressable onPress={confirmarBorrar} style={[styles.boton, styles.borrar]}>
               <Text style={[styles.botonTexto, styles.borrarTexto]}>Borrar</Text>
@@ -84,7 +167,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.overlay,
     justifyContent: 'flex-start', // la tarjeta arriba, para que el teclado no la tape
-    paddingTop: 120,
+    paddingTop: 100,
     paddingHorizontal: 20,
   },
   tarjeta: {
@@ -93,7 +176,7 @@ const styles = StyleSheet.create({
     borderColor: colors.wood,
     borderRadius: 10,
     padding: 20,
-    gap: 16,
+    gap: 14,
   },
   titulo: {
     fontFamily: fonts.chalk,
@@ -111,10 +194,44 @@ const styles = StyleSheet.create({
     minHeight: 60,
     textAlignVertical: 'top',
   },
+  fila: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  etiqueta: {
+    flex: 1,
+    fontFamily: fonts.chalk,
+    fontSize: 20,
+    color: colors.chalk,
+  },
+  resaltado: {
+    color: colors.chalkYellow,
+  },
+  nota: {
+    marginTop: -8,
+    fontFamily: fonts.chalk,
+    fontSize: 16,
+    color: colors.chalkYellow,
+  },
+  botonChico: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.chalkDim,
+  },
+  botonChicoTexto: {
+    fontFamily: fonts.chalk,
+    fontSize: 17,
+    color: colors.chalk,
+  },
   botones: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 4,
   },
   derecha: {
     flexDirection: 'row',

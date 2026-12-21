@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { setupNotifications } from './src/notifications/reminders';
 import DayScreen from './src/screens/DayScreen';
 import { colors } from './src/theme';
 import { NEW_TASK_URI } from './src/widget/PizarraWidget';
+
+// Cómo se muestran los recordatorios si llegan con la app abierta.
+setupNotifications();
 
 export default function App() {
   // Carga la fuente tipo tiza. "cargada" pasa a true cuando está lista.

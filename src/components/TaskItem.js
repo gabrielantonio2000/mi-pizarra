@@ -31,6 +31,13 @@ export default function TaskItem({ task, onToggle, onEdit, readOnly = false }) {
       <Pressable style={styles.zonaTexto} onPress={onEdit} disabled={readOnly}>
         <Text style={[styles.texto, task.done && styles.hecho]}>{task.text}</Text>
       </Pressable>
+
+      {/* Hora del recordatorio, si tiene (tenue si ya está hecho) */}
+      {task.reminderTime && (
+        <Text style={[styles.recordatorio, task.done && styles.recordatorioHecho]}>
+          🔔 {task.reminderTime}
+        </Text>
+      )}
     </View>
   );
 }
@@ -57,5 +64,13 @@ const styles = StyleSheet.create({
   hecho: {
     textDecorationLine: 'line-through',
     color: colors.chalkDim,
+  },
+  recordatorio: {
+    fontFamily: fonts.chalk,
+    fontSize: 17,
+    color: colors.chalkYellow,
+  },
+  recordatorioHecho: {
+    opacity: 0.4,
   },
 });

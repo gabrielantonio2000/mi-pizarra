@@ -109,6 +109,12 @@ export function PizarraWidget({ dateLabel, tasks }) {
                     color: task.done ? colors.chalkDim : colors.chalk,
                   }}
                 />
+                {task.reminderTime && !task.done && (
+                  <TextWidget
+                    text={`🔔 ${task.reminderTime}`}
+                    style={{ fontFamily: fonts.chalk, fontSize: 16, color: colors.chalkYellow }}
+                  />
+                )}
               </FlexWidget>
             ))}
           </ListWidget>

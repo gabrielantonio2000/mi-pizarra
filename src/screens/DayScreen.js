@@ -9,7 +9,7 @@
 //                    Al cambiar, la pantalla va a Hoy y abre el teclado.
 
 import { useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, StyleSheet, Text } from 'react-native';
+import { AppState, FlatList, StyleSheet, Text, ToastAndroid } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AddTaskInput from '../components/AddTaskInput';
@@ -17,7 +17,8 @@ import ChalkboardFrame from '../components/ChalkboardFrame';
 import DayHeader from '../components/DayHeader';
 import EditTaskModal from '../components/EditTaskModal';
 import TaskItem from '../components/TaskItem';
-import { addTask, deleteTask, getTasks, toggleTask, updateTaskText } from '../storage/tasks';
+import { syncReminder } from '../notifications/reminders';
+import { addTask, deleteTask, findTask, getTasks, moveTask, toggleTask, updateTask } from '../storage/tasks';
 import { colors, fonts } from '../theme';
 import { addDays, formatDayLabel, getDayStatus, todayKey } from '../utils/dates';
 import { updateWidget } from '../widget/updateWidget';
@@ -90,15 +91,33 @@ export default function DayScreen({ newTaskSignal = 0 }) {
     mostrar(await addTask(dateKey, text));
   }
   async function handleToggle(id) {
-    mostrar(await toggleTask(dateKey, id));
+    const lista = await toggleTask(dateKey, id);
+    mostrar(lista);
+    // Hecho -> se cancela el recordatorio. Desmarcado -> se vuelve a programar.
+    await syncReminder(dateKey, lista.find((t) => t.id === id));
   }
-  async function handleSaveEdit(text) {
-    mostrar(await updateTaskText(dateKey, editando.id, text));
+  async function handleSaveEdit({ text, reminderTime, toKey }) {
+    const id = editando.id;
+    let lista = await updateTask(dateKey, id, { text, reminderTime });
+    let diaFinal = dateKey;
+
+    if (toKey !== dateKey) {
+      await moveTask(dateKey, id, toKey);
+      lista = await getTasks(dateKey); // ya no está en este día
+      diaFinal = toKey;
+      ToastAndroid.show(`Movido a ${formatDayLabel(toKey)}`, ToastAndroid.SHORT);
+    }
+
+    mostrar(lista);
     setEditando(null); // cerramos el modal
+    // Programa (o cancela) la notificación con los datos finales y en su día final.
+    await syncReminder(diaFinal, await findTask(diaFinal, id));
   }
   async function handleDelete() {
-    mostrar(await deleteTask(dateKey, editando.id));
+    const id = editando.id;
+    mostrar(await deleteTask(dateKey, id));
     setEditando(null);
+    await syncReminder(dateKey, null, id); // borrado -> sin notificación
   }
 
   return (
@@ -140,6 +159,7 @@ export default function DayScreen({ newTaskSignal = 0 }) {
       {editando && (
         <EditTaskModal
           task={editando}
+          dateKey={dateKey}
           onSave={handleSaveEdit}
           onDelete={handleDelete}
           onClose={() => setEditando(null)}
