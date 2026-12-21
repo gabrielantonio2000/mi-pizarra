@@ -11,6 +11,8 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
 - **Agregar** escribiendo directo en la app; se guarda en el día que estás viendo.
 - **Marcar como hecho** con ☐ / ☑ (el texto queda tachado).
 - **Editar o borrar** tocando el pendiente (ventana con confirmación al borrar).
+- **🔔 Recordatorios** *(v1.1)*: elige una hora y te llega una notificación, por ejemplo "Darle de comer al perro" a las 18:00. Se cancela sola si marcas el pendiente como hecho o lo borras.
+- **📅 Mover a otro día** *(v1.1)*: pasa un pendiente a cualquier día de hoy en adelante; si tiene recordatorio, se mueve con él.
 - **Días pasados de solo lectura**: los pendientes no cumplidos se muestran sin casilla y los cumplidos tachados. Nada pasa automáticamente al día siguiente.
 - **Días futuros**: puedes planear desde ya (agregar, editar, marcar y borrar).
 - **Widget** con los pendientes de hoy:
@@ -27,6 +29,8 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
 | [React Native](https://reactnative.dev/) + [Expo](https://expo.dev/) (SDK 58) | Base de la app, en JavaScript |
 | [react-native-android-widget](https://github.com/sAleksovski/react-native-android-widget) | Widget de pantalla de inicio |
 | [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/) | Almacenamiento local |
+| [expo-notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) | Recordatorios con notificaciones locales |
+| [@react-native-community/datetimepicker](https://docs.expo.dev/versions/v58.0.0/sdk/date-time-picker/) | Selectores nativos de fecha y hora |
 | [react-native-safe-area-context](https://github.com/AppAndFlow/react-native-safe-area-context) | Respetar las barras del sistema |
 | [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) (Google Fonts) | Letra tipo tiza |
 
@@ -48,8 +52,10 @@ mi-pizarra/
     │   ├── TaskItem.js         # Un pendiente con su casilla
     │   ├── EditTaskModal.js    # Ventana para editar o borrar
     │   └── ChalkboardFrame.js  # Marco de madera y pizarrón
+    ├── notifications/
+    │   └── reminders.js        # Permisos y programar/cancelar recordatorios
     ├── storage/
-    │   └── tasks.js            # Guardar y leer pendientes por día
+    │   └── tasks.js            # Guardar, leer y mover pendientes por día
     ├── utils/
     │   └── dates.js            # Fechas: claves AAAA-MM-DD, pasado/hoy/futuro, etiquetas
     ├── widget/
@@ -63,9 +69,23 @@ Los datos se guardan en AsyncStorage bajo una sola clave, con una lista por fech
 
 ```json
 {
-  "2026-12-10": [{ "id": "k3x9a", "text": "Comprar pan", "done": false }]
+  "2026-12-10": [{ "id": "k3x9a", "text": "Comprar pan", "done": false }],
+  "2026-12-11": [{ "id": "p2m7q", "text": "Darle de comer al perro", "done": false, "reminderTime": "18:00" }]
 }
 ```
+
+## 🔔 Recordatorios
+
+- La primera vez, Android pide permiso para mostrar notificaciones.
+- Para que lleguen **a la hora exacta**, permite *Alarmas y recordatorios* para Mi Pizarra (la app ofrece abrir ese ajuste). Sin ese permiso pueden llegar con unos minutos de retraso.
+- Cada pendiente tiene como máximo un recordatorio, y solo en hoy o días futuros.
+
+## 📦 Versiones
+
+| Versión | Novedades |
+|---|---|
+| **1.1.0** | Recordatorios con notificación y mover pendientes a otro día |
+| **1.0.0** | Pendientes por día, estilo pizarra y widget |
 
 ## 🚀 Cómo ejecutarla
 
