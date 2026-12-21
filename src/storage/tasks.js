@@ -5,7 +5,8 @@
 //
 //   {
 //     "2026-12-10": [ { id: "k3x9a", text: "Comprar pan", done: false } ],
-//     "2026-12-11": [ ... ]
+//     "2026-12-11": [ { id: "p2m7q", text: "Darle de comer al perro", done: false,
+//                       reminderTime: "18:00" } ]   <- recordatorio opcional (hora del día)
 //   }
 //
 // La app y el widget usan estas mismas funciones, así siempre ven los mismos datos.
@@ -77,6 +78,50 @@ export function updateTaskText(dateKey, id, text) {
   return modificarDia(dateKey, (lista) =>
     lista.map((t) => (t.id === id ? { ...t, text: limpio } : t))
   );
+}
+
+// Cambia varias cosas de un pendiente a la vez, por ejemplo { text, reminderTime }.
+// reminderTime: "HH:MM" para poner recordatorio, o null para quitarlo.
+export function updateTask(dateKey, id, cambios) {
+  const limpios = { ...cambios };
+  if ('text' in limpios) {
+    limpios.text = limpios.text.trim();
+    if (!limpios.text) delete limpios.text; // nunca dejamos un texto vacío
+  }
+  return modificarDia(dateKey, (lista) =>
+    lista.map((t) => {
+      if (t.id !== id) return t;
+      const nuevo = { ...t, ...limpios };
+      if (!nuevo.reminderTime) delete nuevo.reminderTime; // sin recordatorio = sin campo
+      return nuevo;
+    })
+  );
+}
+
+// Mueve un pendiente de un día a otro (se agrega al final de la lista del día nuevo).
+// Devuelve el pendiente movido, o null si no se encontró.
+export async function moveTask(fromKey, id, toKey) {
+  if (fromKey === toKey) return null;
+  asegurarEditable(fromKey);
+  asegurarEditable(toKey);
+  const todo = await loadAll();
+  const origen = todo[fromKey] ?? [];
+  const task = origen.find((t) => t.id === id);
+  if (!task) return null;
+
+  const restantes = origen.filter((t) => t.id !== id);
+  if (restantes.length > 0) todo[fromKey] = restantes;
+  else delete todo[fromKey];
+  todo[toKey] = [...(todo[toKey] ?? []), task];
+
+  await saveAll(todo); // un solo guardado: nunca queda "en los dos días" ni "en ninguno"
+  return task;
+}
+
+// Busca un pendiente en un día (o null).
+export async function findTask(dateKey, id) {
+  const lista = await getTasks(dateKey);
+  return lista.find((t) => t.id === id) ?? null;
 }
 
 // Marca o desmarca un pendiente como hecho.
