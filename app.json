@@ -3,7 +3,7 @@
     "name": "Recordatorios",
     "slug": "mi-pizarra",
     "scheme": "mipizarra",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.gabrielantonio2000.mipizarra",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM"
       ]
@@ -54,12 +54,15 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "sounds": ["./assets/sonidos/alarma.wav"],
+          "sounds": [
+            "./assets/sonidos/alarma.wav"
+          ],
           "color": "#2f4d3b"
         }
       ],
       "expo-sqlite",
-      "expo-router"
+      "expo-router",
+      "expo-sharing"
     ]
   }
 }

@@ -1,18 +1,20 @@
 // Encabezado con la fecha y la navegación entre días:   ◀  Jueves 10 dic  ▶
-//                                                            [ Hoy ]        (lupa)
+//                                              (calendario)  [ Hoy ]   (lupa y ajustes)
 // Props:
 //   label     -> texto de la fecha, ej. "Jueves 10 dic"
 //   isToday   -> true si estamos viendo hoy (entonces el botón "Hoy" se apaga)
 //   onPrev    -> tocar ◀
 //   onNext    -> tocar ▶
 //   onToday   -> tocar "Hoy"
+//   onCalendar -> tocar la fecha o el ícono de calendario
 
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '../theme';
-import SearchButton from './SearchButton';
+import HeaderActions from './HeaderActions';
 
-export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
+export default function DayHeader({ label, isToday, onPrev, onNext, onToday, onCalendar }) {
   return (
     <View style={styles.contenedor}>
       <View style={styles.fila}>
@@ -20,7 +22,9 @@ export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
           <Text style={styles.flecha}>◀</Text>
         </Pressable>
 
-        <Text style={styles.fecha}>{label}</Text>
+        <Pressable onPress={onCalendar}>
+          <Text style={styles.fecha}>{label}</Text>
+        </Pressable>
 
         <Pressable onPress={onNext} hitSlop={16} accessibilityLabel="Día siguiente">
           <Text style={styles.flecha}>▶</Text>
@@ -28,6 +32,15 @@ export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
       </View>
 
       <View style={styles.filaHoy}>
+        <Pressable
+          onPress={onCalendar}
+          style={styles.calendario}
+          hitSlop={14}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir calendario"
+        >
+          <MaterialCommunityIcons name="calendar-month" size={30} color={colors.chalkYellow} />
+        </Pressable>
         {/* disabled: si ya estamos en hoy, el botón no hace nada y se ve apagado */}
         <Pressable
           onPress={onToday}
@@ -37,7 +50,7 @@ export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
           <Text style={styles.botonHoyTexto}>Hoy</Text>
         </Pressable>
         <View style={styles.lupa}>
-          <SearchButton />
+          <HeaderActions />
         </View>
       </View>
     </View>
@@ -60,6 +73,10 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  calendario: {
+    position: 'absolute',
+    left: 4,
   },
   lupa: {
     position: 'absolute', // a la derecha, sin descentrar el botón "Hoy"

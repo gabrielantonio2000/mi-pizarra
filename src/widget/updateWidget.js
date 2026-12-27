@@ -8,9 +8,9 @@ import { WIDGET_NAME } from './PizarraWidget';
 import { buildPizarraWidget } from './widgetTaskHandler';
 
 export function updateWidget() {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android') return Promise.resolve();
   // Si no hay ningún widget en la pantalla de inicio, simplemente no hace nada.
-  requestWidgetUpdate({
+  return requestWidgetUpdate({
     widgetName: WIDGET_NAME,
     renderWidget: () => buildPizarraWidget(),
   }).catch((error) => console.warn('No se pudo actualizar el widget', error));

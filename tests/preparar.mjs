@@ -73,10 +73,10 @@ export function telefonoNuevo(datosAntiguos) {
 // Abre la app: carga los módulos desde cero sobre el teléfono actual.
 export async function abrirTodo() {
   const v = `?n=${++n}`;
-  const [tasks, notes, db] = await Promise.all(
-    ['tasks', 'notes', 'db'].map((nombre) => import(`../src/storage/${nombre}.js${v}`))
+  const [tasks, notes, db, people, respaldo] = await Promise.all(
+    ['tasks', 'notes', 'db', 'people', 'respaldo'].map((nombre) => import(`../src/storage/${nombre}.js${v}`))
   );
-  return { tasks, notes, db };
+  return { tasks, notes, db, people, respaldo };
 }
 
 export async function abrirApp() {

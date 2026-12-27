@@ -3,9 +3,10 @@
 // Los datos están en la base SQLite (ver db.js), en las tablas "tasks" y "reminders".
 // Hacia afuera, un pendiente es un objeto sencillo:
 //
-//   { id: "k3x9a", text: "Darle de comer al perro", done: false, reminderTime: "18:00" }
+//   { id: "k3x9a", text: "Darle de comer al perro", done: false,
+//     reminderTimes: ["16:30", "16:40"] }
 //
-// (reminderTime solo aparece si tiene recordatorio.)
+// (reminderTimes solo aparece si tiene avisos.)
 //
 // dateKey es el día ("2026-12-10"), o null para la lista "Sin fecha".
 // Por eso las consultas usan "date IS ?": en SQL, "= NULL" nunca es verdadero.
@@ -29,12 +30,12 @@ function asegurarEditable(dateKey) {
 // ---------- Consultas internas ----------
 
 const COLUMNAS = `id, text, done,
-  (SELECT MIN(time) FROM reminders WHERE task_id = tasks.id) AS reminder_time`;
+  (SELECT GROUP_CONCAT(time) FROM reminders WHERE task_id = tasks.id) AS horas`;
 
 // Fila de la base -> pendiente como lo usa la app
-function aPendiente({ id, text, done, reminder_time: reminderTime }) {
+function aPendiente({ id, text, done, horas }) {
   const task = { id, text, done: done === 1 };
-  if (reminderTime) task.reminderTime = reminderTime;
+  if (horas) task.reminderTimes = horas.split(',').sort();
   return task;
 }
 
@@ -74,7 +75,7 @@ export async function getTasks(dateKey) {
   return leerDia(await getDb(), dateKey);
 }
 
-// TODOS los pendientes, con su día en "date". Los usan la búsqueda y los recordatorios.
+// TODOS los pendientes, con su día en "date". Los usa la búsqueda.
 // Primero los que no tienen fecha y luego del día más nuevo al más viejo.
 export async function getAllTasks() {
   const db = await getDb();
@@ -102,8 +103,8 @@ export async function addTask(dateKey, text) {
   });
 }
 
-// Cambia varias cosas de un pendiente a la vez, por ejemplo { text, reminderTime }.
-// reminderTime: "HH:MM" para poner recordatorio, o null para quitarlo.
+// Cambia varias cosas de un pendiente a la vez, por ejemplo { text, reminderTimes }.
+// reminderTimes: la lista completa de horas ("HH:MM"); vacía = sin avisos.
 export async function updateTask(dateKey, id, cambios) {
   return modificarDia(dateKey, async (db) => {
     const existe = await db.getFirstAsync('SELECT id FROM tasks WHERE id = ? AND date IS ?', [
@@ -116,13 +117,14 @@ export async function updateTask(dateKey, id, cambios) {
     if (limpio) {
       await db.runAsync('UPDATE tasks SET text = ? WHERE id = ?', [limpio, id]);
     }
-    if ('reminderTime' in cambios) {
+    if (cambios.reminderTimes) {
       await db.runAsync('DELETE FROM reminders WHERE task_id = ?', [id]);
-      if (cambios.reminderTime) {
-        await db.runAsync('INSERT INTO reminders (task_id, time) VALUES (?, ?)', [
-          id,
-          cambios.reminderTime,
-        ]);
+      for (const hora of new Set(cambios.reminderTimes)) {
+        await db.runAsync('INSERT INTO reminders (task_id, time) VALUES (?, ?)', [id, hora]);
+      }
+      // Si le quitas todos los avisos, tampoco debe sonar el que estaba pospuesto
+      if (cambios.reminderTimes.length === 0) {
+        await db.runAsync('DELETE FROM snoozes WHERE task_id = ?', [id]);
       }
     }
   });
@@ -142,6 +144,7 @@ export async function moveTask(fromKey, id, toKey) {
       id,
       fromKey,
     ]);
+    await db.runAsync('DELETE FROM snoozes WHERE task_id = ?', [id]);
     if (toKey === null) await db.runAsync('DELETE FROM reminders WHERE task_id = ?', [id]);
   });
 }
@@ -157,5 +160,51 @@ export async function toggleTask(dateKey, id) {
 export async function deleteTask(dateKey, id) {
   return modificarDia(dateKey, (db) =>
     db.runAsync('DELETE FROM tasks WHERE id = ? AND date IS ?', [id, dateKey])
+  );
+}
+
+// Cuántos pendientes hay cada día, para los puntos del calendario:
+//   { "2026-12-10": { total: 3, faltan: 1 }, ... }
+export async function getMarcas(desde, hasta) {
+  const db = await getDb();
+  const filas = await db.getAllAsync(
+    `SELECT date, COUNT(*) AS total, SUM(done = 0) AS faltan
+     FROM tasks WHERE date BETWEEN ? AND ? GROUP BY date`,
+    [desde, hasta]
+  );
+  return Object.fromEntries(filas.map(({ date, total, faltan }) => [date, { total, faltan }]));
+}
+
+// ---------- Para las notificaciones ----------
+
+// Pendientes sin hacer que todavía pueden sonar (de hoy en adelante, o pospuestos).
+export async function getTasksPorAvisar(hoy, desde) {
+  const db = await getDb();
+  const filas = await db.getAllAsync(
+    `SELECT ${COLUMNAS}, date, snoozes.at AS snoozeAt
+     FROM tasks LEFT JOIN snoozes ON snoozes.task_id = tasks.id
+     WHERE done = 0 AND (date >= ? OR snoozes.at > ?)`,
+    [hoy, desde]
+  );
+  return filas.map((f) => ({ ...aPendiente(f), date: f.date, snoozeAt: f.snoozeAt }));
+}
+
+// Botón "Hecho" del aviso. No usa toggleTask porque tocarlo dos veces no debe desmarcarlo,
+// y porque un aviso de las 23:55 se puede responder cuando ya es otro día.
+export function completeTask(id) {
+  return escribir(async (db) => {
+    await db.runAsync('UPDATE tasks SET done = 1 WHERE id = ?', [id]);
+    await db.runAsync('DELETE FROM snoozes WHERE task_id = ?', [id]);
+  });
+}
+
+// Botón "Posponer": vuelve a avisar en ese momento. Si el pendiente ya no existe, no hace nada.
+export function snoozeTask(id, at) {
+  return escribir((db) =>
+    db.runAsync(
+      `INSERT INTO snoozes (task_id, at) SELECT id, ? FROM tasks WHERE id = ?
+       ON CONFLICT (task_id) DO UPDATE SET at = excluded.at`,
+      [at, id]
+    )
   );
 }

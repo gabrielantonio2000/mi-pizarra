@@ -16,6 +16,14 @@ import { colors, fonts } from '../theme';
 export const WIDGET_NAME = 'Pizarra';
 export const NEW_TASK_URI = 'mipizarra://nuevo';
 
+// El próximo aviso y cuántos hay después: "🔔 16:30 +1"
+function textoAvisos(horas) {
+  const ahora = new Date().toTimeString().slice(0, 5); // "16:05"
+  const proximas = horas.filter((hora) => hora > ahora);
+  if (proximas.length === 0) return `🔔 ${horas.at(-1)}`;
+  return `🔔 ${proximas[0]}${proximas.length > 1 ? ` +${proximas.length - 1}` : ''}`;
+}
+
 export function PizarraWidget({ dateLabel, tasks }) {
   return (
     // Marco de madera
@@ -109,9 +117,9 @@ export function PizarraWidget({ dateLabel, tasks }) {
                     color: task.done ? colors.chalkDim : colors.chalk,
                   }}
                 />
-                {task.reminderTime && !task.done && (
+                {task.reminderTimes && !task.done && (
                   <TextWidget
-                    text={`🔔 ${task.reminderTime}`}
+                    text={textoAvisos(task.reminderTimes)}
                     style={{ fontFamily: fonts.chalk, fontSize: 16, color: colors.chalkYellow }}
                   />
                 )}

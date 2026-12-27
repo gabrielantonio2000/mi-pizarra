@@ -1,15 +1,15 @@
-// Título de una sección con la lupa a la derecha.
+// Título de una sección con la lupa y los ajustes a la derecha.
 
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '../theme';
-import SearchButton from './SearchButton';
+import HeaderActions from './HeaderActions';
 
 export default function SectionHeader({ title }) {
   return (
     <View style={styles.fila}>
       <Text style={styles.titulo}>{title}</Text>
-      <SearchButton />
+      <HeaderActions />
     </View>
   );
 }

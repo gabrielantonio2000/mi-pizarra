@@ -19,11 +19,15 @@ const ANTIGUOS = {
   [manana]: [{ id: 'm1', text: 'Mañana', done: false }],
 };
 
+// Cómo quedan los pendientes antiguos en la app nueva: una hora -> lista de horas
+const nuevos = (dia) =>
+  ANTIGUOS[dia].map(({ reminderTime, ...t }) => (reminderTime ? { ...t, reminderTimes: [reminderTime] } : t));
+
 test('traspaso: los pendientes de la 1.1 llegan iguales y en orden', async () => {
   const { antiguo } = telefonoNuevo(ANTIGUOS);
   const app = await abrirApp();
   for (const dia of [ayer, hoy, manana]) {
-    assert.deepEqual(await app.getTasks(dia), ANTIGUOS[dia]);
+    assert.deepEqual(await app.getTasks(dia), nuevos(dia));
   }
   assert.ok(antiguo.has('mi-pizarra:tasks'), 'los datos viejos se conservan');
 });
@@ -40,7 +44,7 @@ test('traspaso: si falla a la mitad no queda nada a medias y se reintenta', asyn
   await assert.rejects(app.getTasks(hoy)); // falta el texto
   assert.equal(telefono.real.prepare('SELECT COUNT(*) AS n FROM sqlite_master').get().n, 0);
   telefono.antiguo.set('mi-pizarra:tasks', JSON.stringify(ANTIGUOS));
-  assert.deepEqual(await app.getTasks(hoy), ANTIGUOS[hoy]);
+  assert.deepEqual(await app.getTasks(hoy), nuevos(hoy));
 });
 
 test('traspaso: ids repetidos, datos ilegibles e instalación nueva', async () => {
@@ -62,11 +66,11 @@ test('traspaso: ids repetidos, datos ilegibles e instalación nueva', async () =
 test('editar: texto y recordatorio', async () => {
   telefonoNuevo(ANTIGUOS);
   const app = await abrirApp();
-  await app.updateTask(hoy, 'h1', { text: ' Otro ', reminderTime: '19:30' });
+  await app.updateTask(hoy, 'h1', { text: ' Otro ', reminderTimes: ['19:30', '08:00', '19:30'] });
   assert.deepEqual(await app.findTask(hoy, 'h1'), {
-    id: 'h1', text: 'Otro', done: false, reminderTime: '19:30',
+    id: 'h1', text: 'Otro', done: false, reminderTimes: ['08:00', '19:30'],
   });
-  await app.updateTask(hoy, 'h1', { text: '  ', reminderTime: null });
+  await app.updateTask(hoy, 'h1', { text: '  ', reminderTimes: [] });
   assert.deepEqual(await app.findTask(hoy, 'h1'), { id: 'h1', text: 'Otro', done: false });
 });
 
@@ -75,7 +79,7 @@ test('mover: queda al final del otro día y conserva su recordatorio', async () 
   const app = await abrirApp();
   await app.moveTask(hoy, 'h1', manana);
   assert.deepEqual(textos(await app.getTasks(hoy)), ['Segundo']);
-  assert.deepEqual(await app.getTasks(manana), [ANTIGUOS[manana][0], ANTIGUOS[hoy][0]]);
+  assert.deepEqual(await app.getTasks(manana), [nuevos(manana)[0], nuevos(hoy)[0]]);
 });
 
 test('borrar un pendiente borra también sus avisos', async () => {
@@ -91,7 +95,7 @@ test('los días pasados no se pueden cambiar', async () => {
   await assert.rejects(app.toggleTask(ayer, 'a1'));
   await assert.rejects(app.deleteTask(ayer, 'a1'));
   await assert.rejects(app.moveTask(hoy, 'h1', ayer));
-  assert.deepEqual(await app.getTasks(ayer), ANTIGUOS[ayer]);
+  assert.deepEqual(await app.getTasks(ayer), nuevos(ayer));
 });
 
 test('muchos cambios a la vez (app + widget) no se pierden', async () => {
@@ -113,7 +117,7 @@ test('sin fecha: agregar, poner fecha y quitarla', async () => {
 
   await app.moveTask(null, id, hoy);
   assert.deepEqual(await app.getTasks(null), []);
-  await app.updateTask(hoy, id, { reminderTime: '20:00' });
+  await app.updateTask(hoy, id, { reminderTimes: ['20:00'] });
   await app.moveTask(hoy, id, null);
   // sin día no puede haber recordatorio
   assert.deepEqual(await app.getTasks(null), [{ id, text: 'Leer un libro', done: true }]);
@@ -137,9 +141,11 @@ test('libreta: crear, editar, ordenar y borrar', async () => {
 test('actualizar desde la base versión 1 conserva los pendientes y agrega la libreta', async () => {
   const { real } = telefonoNuevo(ANTIGUOS);
   await (await abrirApp()).getTasks(hoy);
-  real.exec('DROP TABLE notes; PRAGMA user_version = 1');
+  real.exec(
+    'DROP TABLE notes; DROP TABLE snoozes; DROP TABLE people_reminders; DROP TABLE people; PRAGMA user_version = 1'
+  );
   const { tasks, notes } = await abrirTodo();
-  assert.deepEqual(await tasks.getTasks(hoy), ANTIGUOS[hoy]);
+  assert.deepEqual(await tasks.getTasks(hoy), nuevos(hoy));
   assert.deepEqual(await notes.getNotes(), []);
 });
 
@@ -176,5 +182,5 @@ test('todos los pendientes incluyen su día y su recordatorio', async () => {
   const app = await abrirApp();
   const todos = await app.getAllTasks();
   assert.deepEqual(todos.map((t) => t.date), [manana, hoy, hoy, ayer]);
-  assert.equal(todos[1].reminderTime, '18:00');
+  assert.deepEqual(todos[1].reminderTimes, ['18:00']);
 });

@@ -11,8 +11,7 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, Text, ToastAndroid } from 'react-native';
 
 import { useConsulta } from '../hooks/useConsulta';
-import { syncReminder } from '../notifications/reminders';
-import { addTask, deleteTask, findTask, getTasks, moveTask, toggleTask, updateTask } from '../storage/tasks';
+import { addTask, deleteTask, getTasks, moveTask, toggleTask, updateTask } from '../storage/tasks';
 import { colors, fonts } from '../theme';
 import { formatDayLabel } from '../utils/dates';
 import AddTaskInput from './AddTaskInput';
@@ -23,16 +22,12 @@ export default function TaskList({ dateKey, readOnly = false, emptyText, inputRe
   const tasks = useConsulta(() => getTasks(dateKey), [dateKey]);
   const [editando, setEditando] = useState(null); // pendiente abierto en el modal (o null)
 
-  // Después de cada cambio la lista y el widget se actualizan solos (ver useConsulta).
-  async function handleToggle(id) {
-    const lista = await toggleTask(dateKey, id);
-    // Hecho -> se cancela el recordatorio. Desmarcado -> se vuelve a programar.
-    await syncReminder(dateKey, lista.find((t) => t.id === id), id);
-  }
-  async function handleSaveEdit({ text, reminderTime, toKey }) {
+  // Después de cada cambio la lista, el widget y los avisos se actualizan solos
+  // (ver useConsulta y src/app/_layout.js).
+  async function handleSaveEdit({ text, reminderTimes, toKey }) {
     const id = editando.id;
     setEditando(null); // cerramos el modal
-    await updateTask(dateKey, id, { text, reminderTime });
+    await updateTask(dateKey, id, { text, reminderTimes });
     if (toKey !== dateKey) {
       await moveTask(dateKey, id, toKey);
       ToastAndroid.show(
@@ -40,14 +35,11 @@ export default function TaskList({ dateKey, readOnly = false, emptyText, inputRe
         ToastAndroid.SHORT
       );
     }
-    // Programa (o cancela) la notificación con los datos finales y en su día final.
-    await syncReminder(toKey, await findTask(toKey, id), id);
   }
   async function handleDelete() {
     const id = editando.id;
     setEditando(null);
     await deleteTask(dateKey, id);
-    await syncReminder(dateKey, null, id); // borrado -> sin notificación
   }
 
   return (
@@ -67,7 +59,7 @@ export default function TaskList({ dateKey, readOnly = false, emptyText, inputRe
           <TaskItem
             task={item}
             readOnly={readOnly}
-            onToggle={() => handleToggle(item.id)}
+            onToggle={() => toggleTask(dateKey, item.id)}
             onEdit={() => setEditando(item)}
           />
         )}

@@ -1,15 +1,17 @@
-// Recordatorios: notificaciones locales a la hora que elijas.
+// Avisos en Android: permisos, sonido y programar las notificaciones.
 //
-// La idea central es syncReminder(): después de CUALQUIER cambio en un pendiente
-// (marcar, editar, mover, borrar...) se llama, y deja la notificación como debe estar:
-//   1. cancela la notificación anterior de ese pendiente (si había),
-//   2. programa una nueva SOLO si el pendiente tiene hora, no está hecho y la hora no pasó.
-// Así nunca queda un aviso "fantasma" de algo borrado o ya hecho.
+// La idea central es sincronizarAvisos(): después de CUALQUIER cambio guardado compara lo
+// que debería sonar (lo calcula plan.js a partir de la base) con lo que Android tiene
+// programado, y corrige solo las diferencias. Así nunca queda un aviso "fantasma" de algo
+// borrado o ya hecho, y ninguna pantalla tiene que acordarse de programar nada.
 
 import * as Notifications from 'expo-notifications';
 import { Alert } from 'react-native';
 
-import { fromDateKey, todayKey } from '../utils/dates';
+import { getPeople } from '../storage/people';
+import { getTasksPorAvisar } from '../storage/tasks';
+import { todayKey } from '../utils/dates';
+import { calcularAvisos, momento } from './plan';
 
 // Android no deja cambiar el sonido de un canal ya creado: para cambiarlo hay que usar
 // otro id (alarma-3, alarma-4...) y pasar el anterior a CANALES_VIEJOS.
@@ -22,22 +24,18 @@ const SONIDO = 'alarma.wav'; // está en assets/sonidos y se incluye desde app.j
 // Vibra medio segundo y descansa medio, durante 30 segundos (lo que dura el sonido)
 const VIBRACION = [0, ...Array.from({ length: 59 }, () => 500)];
 
-// Cada pendiente tiene como máximo una notificación, con un nombre fijo para poder cancelarla.
-function notificationId(taskId) {
-  return `recordatorio-${taskId}`;
-}
+// Los cumpleaños avisan con el sonido normal de notificación: no hace falta una alarma.
+const CANAL_CUMPLE = 'cumpleanos';
 
-// "2026-12-21" + "18:00" -> Date del 21 de diciembre a las 18:00 (hora local)
-export function reminderDate(dateKey, time) {
-  const fecha = fromDateKey(dateKey);
-  const [horas, minutos] = time.split(':').map(Number);
-  fecha.setHours(horas, minutos, 0, 0);
-  return fecha;
-}
+// Botones del aviso de un pendiente (el nombre no puede llevar ":" ni "-")
+const CATEGORIA = 'pendiente';
+export const ACCION_HECHO = 'hecho';
+export const ACCION_POSPONER = 'posponer';
+export const MINUTOS_POSPONER = 10;
 
 // ¿Esa hora de ese día todavía no llega?
 export function isInFuture(dateKey, time) {
-  return reminderDate(dateKey, time).getTime() > Date.now();
+  return momento(dateKey, time) > Date.now();
 }
 
 // Date -> "18:05"
@@ -56,11 +54,20 @@ export function setupNotifications() {
       shouldSetBadge: false,
     }),
   });
+  // opensAppToForeground: false -> el botón hace su trabajo sin abrir la app
+  Notifications.setNotificationCategoryAsync(CATEGORIA, [
+    { identifier: ACCION_HECHO, buttonTitle: '✓ Hecho', options: { opensAppToForeground: false } },
+    {
+      identifier: ACCION_POSPONER,
+      buttonTitle: `Posponer ${MINUTOS_POSPONER} min`,
+      options: { opensAppToForeground: false },
+    },
+  ]).catch((error) => console.warn('No se pudieron crear los botones del aviso', error));
 }
 
 // Android agrupa las notificaciones en "canales", y cada canal decide cómo suena.
 // El nuestro es de tipo ALARMA: usa el volumen de alarma, no el de notificaciones.
-async function ensureChannel() {
+async function ensureChannels() {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Recordatorios con alarma',
     importance: Notifications.AndroidImportance.MAX,
@@ -72,6 +79,11 @@ async function ensureChannel() {
     },
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   });
+  await Notifications.setNotificationChannelAsync(CANAL_CUMPLE, {
+    name: 'Cumpleaños',
+    importance: Notifications.AndroidImportance.HIGH,
+  });
+  for (const canal of CANALES_VIEJOS) await Notifications.deleteNotificationChannelAsync(canal);
 }
 
 let avisoAlarmasMostrado = false; // para no insistir con el aviso en cada recordatorio
@@ -79,7 +91,7 @@ let avisoAlarmasMostrado = false; // para no insistir con el aviso en cada recor
 // Pide los permisos necesarios. Devuelve true si se pueden mostrar notificaciones.
 // Se llama desde la app (no desde el widget), porque puede mostrar mensajes.
 export async function ensureReminderPermissions() {
-  await ensureChannel(); // en Android 13+ el permiso no se pide hasta que exista un canal
+  await ensureChannels(); // en Android 13+ el permiso no se pide hasta que exista un canal
 
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') {
@@ -117,51 +129,93 @@ export async function ensureReminderPermissions() {
   return true;
 }
 
-// Deja la notificación de un pendiente como debe estar (ver explicación arriba).
-//   dateKey -> día en que está el pendiente
-//   task    -> el pendiente actualizado, o null si se borró
-//   taskId  -> id del pendiente (necesario cuando task es null)
-export async function syncReminder(dateKey, task, taskId = task?.id) {
-  const id = notificationId(taskId);
-  try {
-    await Notifications.cancelScheduledNotificationAsync(id);
+// ---------- Programar ----------
 
-    if (!task || task.done || !task.reminderTime) return;
-    if (!isInFuture(dateKey, task.reminderTime)) return;
+const canalDe = (tipo) => (tipo === 'tarea' ? CHANNEL_ID : CANAL_CUMPLE);
 
-    await ensureChannel();
-    await Notifications.scheduleNotificationAsync({
-      identifier: id,
-      content: {
-        title: '🔔 Recordatorios',
-        body: task.text,
+// El nombre de cada notificación lleva el canal y la clave del aviso (ver plan.js):
+//   "alarma-2.tarea.k3x9a.1798340940000"
+const nombreDe = (aviso) => `${canalDe(aviso.tipo)}.${aviso.clave}`;
+
+// Del nombre al pendiente: { tipo: 'tarea', id: 'k3x9a', cuando: 1798340940000 }
+export function leerNombre(identifier) {
+  const [, tipo, id, cuando] = identifier.split('.');
+  return { tipo, id, cuando: Number(cuando) };
+}
+
+function programar(aviso) {
+  const esTarea = aviso.tipo === 'tarea';
+  return Notifications.scheduleNotificationAsync({
+    identifier: nombreDe(aviso),
+    content: {
+      title: aviso.titulo,
+      body: aviso.cuerpo,
+      ...(esTarea && {
         sound: SONIDO,
         vibrate: VIBRACION,
         priority: Notifications.AndroidNotificationPriority.MAX,
-        data: { dateKey, taskId },
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: reminderDate(dateKey, task.reminderTime),
-        channelId: CHANNEL_ID,
-        // El mecanismo de los despertadores: Android no lo retrasa para ahorrar batería
-        delivery: 'alarmClock',
-      },
-    });
-  } catch (error) {
-    console.warn('No se pudo programar el recordatorio', error);
+        categoryIdentifier: CATEGORIA,
+      }),
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: aviso.cuando,
+      channelId: canalDe(aviso.tipo),
+      // Pendientes: el mecanismo de los despertadores, que Android no retrasa para ahorrar batería
+      ...(esTarea && { delivery: 'alarmClock' }),
+    },
+  });
+}
+
+let canalesListos = null;
+
+async function sincronizar() {
+  canalesListos ??= ensureChannels();
+  await canalesListos;
+
+  const ahora = Date.now();
+  // Un minuto de margen: no cancelamos algo que está sonando justo ahora.
+  const desde = ahora - 60000;
+  const [tasks, people, programados] = await Promise.all([
+    getTasksPorAvisar(todayKey(), desde),
+    getPeople(),
+    Notifications.getAllScheduledNotificationsAsync(),
+  ]);
+  const faltan = new Map(calcularAvisos({ tasks, people, desde }).map((a) => [nombreDe(a), a]));
+
+  for (const { identifier, content } of programados) {
+    const aviso = faltan.get(identifier);
+    if (aviso && content.title === aviso.titulo && content.body === aviso.cuerpo) {
+      faltan.delete(identifier); // ya está bien programado
+    } else {
+      await Notifications.cancelScheduledNotificationAsync(identifier);
+    }
+  }
+  for (const aviso of faltan.values()) {
+    if (aviso.cuando > ahora) await programar(aviso);
   }
 }
 
-// Vuelve a programar todos los recordatorios que faltan. Se llama al abrir la app: así los
-// que se crearon con una versión anterior también suenan como alarma.
-//   tasks -> pendientes con su día en "date" (ver getAllTasks)
-export async function syncAllReminders(tasks) {
-  const hoy = todayKey();
-  for (const task of tasks) {
-    if (task.reminderTime && !task.done && task.date >= hoy) await syncReminder(task.date, task);
+let enCurso = null;
+let repetir = false;
+
+// Si llegan varios cambios seguidos, espera a que termine la vuelta actual y hace UNA más.
+export function sincronizarAvisos() {
+  if (enCurso) {
+    repetir = true;
+    return enCurso;
   }
-  for (const canal of CANALES_VIEJOS) {
-    await Notifications.deleteNotificationChannelAsync(canal);
-  }
+  enCurso = (async () => {
+    do {
+      repetir = false;
+      try {
+        await sincronizar();
+      } catch (error) {
+        canalesListos = null;
+        console.warn('No se pudieron programar los avisos', error);
+      }
+    } while (repetir);
+    enCurso = null;
+  })();
+  return enCurso;
 }

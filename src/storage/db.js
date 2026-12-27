@@ -56,6 +56,35 @@ const MIGRACIONES = [
       );
     `);
   },
+
+  // Versión 3: avisos pospuestos y cumpleaños
+  async (db) => {
+    await db.execAsync(`
+      -- "Posponer": un aviso extra para un momento exacto (en milisegundos)
+      CREATE TABLE snoozes (
+        task_id TEXT PRIMARY KEY NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+        at      INTEGER NOT NULL
+      );
+
+      -- Día, mes y año son opcionales: a veces solo se recuerda el mes
+      CREATE TABLE people (
+        id          TEXT PRIMARY KEY NOT NULL,
+        name        TEXT NOT NULL,
+        role        TEXT NOT NULL DEFAULT '',
+        day         INTEGER,
+        month       INTEGER,
+        year        INTEGER,
+        notes       TEXT NOT NULL DEFAULT '',
+        notify_time TEXT NOT NULL DEFAULT '09:00',
+        created_at  INTEGER NOT NULL
+      );
+      CREATE TABLE people_reminders (
+        person_id   TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+        days_before INTEGER NOT NULL,           -- 0 = el mismo día
+        PRIMARY KEY (person_id, days_before)
+      );
+    `);
+  },
 ];
 
 async function migrar(db) {

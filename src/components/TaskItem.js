@@ -1,7 +1,7 @@
 // Un pendiente de la lista: casilla + texto.
 //
 // Props (los datos que recibe desde la pantalla):
-//   task      -> { id, text, done }
+//   task      -> { id, text, done, reminderTimes? }
 //   onToggle  -> función que se llama al tocar la casilla
 //   onEdit    -> función que se llama al tocar el texto (abre la ventana de edición)
 //   readOnly  -> true en días pasados: sin casilla y sin poder tocar nada
@@ -32,10 +32,10 @@ export default function TaskItem({ task, onToggle, onEdit, readOnly = false }) {
         <Text style={[styles.texto, task.done && styles.hecho]}>{task.text}</Text>
       </Pressable>
 
-      {/* Hora del recordatorio, si tiene (tenue si ya está hecho) */}
-      {task.reminderTime && (
+      {/* Horas de los avisos, si tiene (tenue si ya está hecho) */}
+      {task.reminderTimes && (
         <Text style={[styles.recordatorio, task.done && styles.recordatorioHecho]}>
-          🔔 {task.reminderTime}
+          🔔 {task.reminderTimes.join('\n')}
         </Text>
       )}
     </View>
@@ -68,6 +68,7 @@ const styles = StyleSheet.create({
   recordatorio: {
     fontFamily: fonts.chalk,
     fontSize: 17,
+    textAlign: 'right',
     color: colors.chalkYellow,
   },
   recordatorioHecho: {

@@ -1,4 +1,4 @@
-// Búsqueda en toda la app: pendientes (con y sin fecha) y notas.
+// Búsqueda en toda la app: pendientes (con y sin fecha), notas y cumpleaños.
 // No importan las mayúsculas ni las tildes, y tocar un resultado lleva a donde está.
 
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -10,6 +10,7 @@ import Screen from '../components/Screen';
 import { useConsulta } from '../hooks/useConsulta';
 import { buscar } from '../storage/search';
 import { getNotes } from '../storage/notes';
+import { getPeople } from '../storage/people';
 import { getAllTasks } from '../storage/tasks';
 import { colors, fonts } from '../theme';
 import { formatDayLabel, todayKey } from '../utils/dates';
@@ -20,9 +21,23 @@ function etiquetaFecha(date) {
   return formatDayLabel(date) + (anio === todayKey().slice(0, 4) ? '' : ` ${anio}`);
 }
 
+function iconoDe({ tipo, done }) {
+  if (tipo === 'nota') return 'notebook-outline';
+  if (tipo === 'persona') return 'cake-variant-outline';
+  return done ? 'checkbox-marked-outline' : 'checkbox-blank-outline';
+}
+
+function lugarDe({ tipo, lugar, date }) {
+  if (tipo === 'nota') return 'Libreta';
+  if (tipo === 'persona') return lugar;
+  return date ? etiquetaFecha(date) : 'Sin fecha';
+}
+
 function abrir({ tipo, id, date }) {
   if (tipo === 'nota') {
     router.push({ pathname: '/nota', params: { id } });
+  } else if (tipo === 'persona') {
+    router.push({ pathname: '/persona', params: { id } });
   } else if (date === null) {
     router.dismissTo('/sin-fecha');
   } else {
@@ -35,7 +50,8 @@ export default function BuscarScreen() {
   // Se leen una vez al abrir; después cada letra solo filtra en memoria.
   const tasks = useConsulta(getAllTasks, []);
   const notes = useConsulta(getNotes, []);
-  const resultados = buscar(texto, { tasks, notes });
+  const people = useConsulta(getPeople, []);
+  const resultados = buscar(texto, { tasks, notes, people });
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
@@ -47,7 +63,7 @@ export default function BuscarScreen() {
           style={styles.campo}
           value={texto}
           onChangeText={setTexto}
-          placeholder="Buscar pendientes y notas…"
+          placeholder="Buscar en toda la app…"
           placeholderTextColor={colors.chalkDim}
           cursorColor={colors.chalk}
           selectionColor={colors.chalkDim}
@@ -68,7 +84,7 @@ export default function BuscarScreen() {
         renderItem={({ item }) => (
           <Pressable style={styles.fila} onPress={() => abrir(item)}>
             <MaterialCommunityIcons
-              name={item.tipo === 'nota' ? 'notebook-outline' : item.done ? 'checkbox-marked-outline' : 'checkbox-blank-outline'}
+              name={iconoDe(item)}
               size={24}
               color={colors.chalkSoft}
             />
@@ -77,7 +93,7 @@ export default function BuscarScreen() {
                 {item.titulo}
               </Text>
               <Text style={styles.lugar}>
-                {item.tipo === 'nota' ? 'Libreta' : item.date ? etiquetaFecha(item.date) : 'Sin fecha'}
+                {lugarDe(item)}
               </Text>
             </View>
           </Pressable>

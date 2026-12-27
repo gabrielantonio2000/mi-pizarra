@@ -1,4 +1,4 @@
-// Ventana (modal) para editar un pendiente: texto, recordatorio, mover de día o borrarlo.
+// Ventana (modal) para editar un pendiente: texto, avisos, mover de día o borrarlo.
 //
 // Solo se dibuja mientras hay un pendiente en edición, así que cada vez que se
 // abre empieza de cero con los datos de ESE pendiente.
@@ -6,9 +6,9 @@
 // Todo lo que cambies aquí es un "borrador": no se aplica hasta tocar "Guardar".
 //
 // Props:
-//   task      -> el pendiente que se edita: { id, text, done, reminderTime? }
+//   task      -> el pendiente que se edita: { id, text, done, reminderTimes? }
 //   dateKey   -> el día en que está el pendiente ahora (null = sin fecha)
-//   onSave    -> recibe { text, reminderTime, toKey } cuando tocas "Guardar"
+//   onSave    -> recibe { text, reminderTimes, toKey } cuando tocas "Guardar"
 //   onDelete  -> se llama cuando confirmas "Borrar"
 //   onClose   -> cerrar sin cambios ("Cancelar", tocar fuera o botón atrás de Android)
 
@@ -16,26 +16,29 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Alert, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ensureReminderPermissions, isInFuture, reminderDate, toTimeString } from '../notifications/reminders';
+import { ensureReminderPermissions, isInFuture, toTimeString } from '../notifications/reminders';
 import { colors, fonts } from '../theme';
-import { formatDayLabel, fromDateKey, toDateKey, todayKey } from '../utils/dates';
+import { formatDayLabel, todayKey } from '../utils/dates';
+import CalendarModal from './CalendarModal';
 
 export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose }) {
   // Borrador local: nada de esto toca la lista hasta "Guardar".
   const [texto, setTexto] = useState(task.text);
-  const [reminderTime, setReminderTime] = useState(task.reminderTime ?? null); // "18:00" o null
+  const [horas, setHoras] = useState(task.reminderTimes ?? []); // ["16:30", "16:40"]
   const [destino, setDestino] = useState(dateKey); // día al que irá (null = sin fecha)
+  const [eligiendoDia, setEligiendoDia] = useState(false); // ¿calendario abierto?
 
   const sePuedeGuardar = texto.trim().length > 0;
   const seMueve = destino !== dateKey;
 
-  // ---- Recordatorio ----
-  function elegirHora() {
+  // ---- Avisos ----
+  function agregarHora() {
     Keyboard.dismiss(); // cerramos el teclado antes de abrir el reloj
-    // Hora inicial del reloj: la que ya tenía, o la próxima hora en punto.
-    let inicial = new Date();
-    if (reminderTime) {
-      inicial = reminderDate(destino, reminderTime);
+    // El reloj empieza 10 minutos después del último aviso, o en la próxima hora en punto.
+    const inicial = new Date();
+    if (horas.length > 0) {
+      const [h, m] = horas.at(-1).split(':').map(Number);
+      inicial.setHours(h, m + 10, 0, 0);
     } else {
       inicial.setHours(inicial.getHours() + 1, 0, 0, 0);
     }
@@ -50,7 +53,8 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
           Alert.alert('Esa hora ya pasó', `Elige una hora posterior para ${formatDayLabel(destino)}.`);
           return;
         }
-        setReminderTime(hora);
+        // Set quita las repetidas; sort las deja en orden
+        setHoras((actuales) => [...new Set([...actuales, hora])].sort());
         await ensureReminderPermissions(); // la primera vez, Android pide permiso
       },
     });
@@ -59,31 +63,27 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
   // ---- Mover a otro día ----
   function elegirDia() {
     Keyboard.dismiss();
-    DateTimePickerAndroid.open({
-      value: fromDateKey(destino ?? todayKey()),
-      mode: 'date',
-      minimumDate: fromDateKey(todayKey()), // no se puede mover al pasado
-      onValueChange: (_evento, fecha) => setDestino(toDateKey(fecha)),
-    });
+    setEligiendoDia(true);
   }
 
-  // Pasa a la lista "Sin fecha". Sin día no puede haber recordatorio.
+  // Pasa a la lista "Sin fecha". Sin día no puede haber avisos.
   function quitarFecha() {
     setDestino(null);
-    setReminderTime(null);
+    setHoras([]);
   }
 
   function guardar() {
     if (!sePuedeGuardar) return;
-    // Si lo mueves a hoy y la hora del recordatorio ya pasó, avisamos en vez de perderlo.
-    if (reminderTime && !isInFuture(destino, reminderTime)) {
+    // Si lo mueves a hoy y algún aviso ya pasó, lo decimos en vez de perderlo sin más.
+    const pasada = seMueve && horas.find((hora) => !isInFuture(destino, hora));
+    if (pasada) {
       Alert.alert(
-        'El recordatorio ya pasó',
-        `Las ${reminderTime} de ${formatDayLabel(destino)} ya pasaron. Cambia la hora o quita el recordatorio.`
+        'Ese aviso ya pasó',
+        `Las ${pasada} de ${formatDayLabel(destino)} ya pasaron. Quita ese aviso o elige otra hora.`
       );
       return;
     }
-    onSave({ text: texto, reminderTime, toKey: destino });
+    onSave({ text: texto, reminderTimes: horas, toKey: destino });
   }
 
   // Borrar no se puede deshacer, así que preguntamos antes.
@@ -118,20 +118,23 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
             selectionColor={colors.chalkDim}
           />
 
-          {/* Fila del recordatorio (solo si tiene día) */}
+          {/* Avisos: uno por cada hora (solo si tiene día) */}
           {destino !== null && (
-            <View style={styles.fila}>
-              <Text style={styles.etiqueta}>🔔 {reminderTime ?? 'Sin recordatorio'}</Text>
-              <View style={styles.derecha}>
-                <Pressable onPress={elegirHora} style={styles.botonChico}>
-                  <Text style={styles.botonChicoTexto}>{reminderTime ? 'Cambiar' : 'Recordarme'}</Text>
+            <View style={styles.avisos}>
+              <Text style={styles.etiquetaAvisos}>🔔 {horas.length === 0 && 'Sin avisos'}</Text>
+              {horas.map((hora) => (
+                <Pressable
+                  key={hora}
+                  onPress={() => setHoras(horas.filter((h) => h !== hora))}
+                  style={styles.botonChico}
+                  accessibilityLabel={`Quitar el aviso de las ${hora}`}
+                >
+                  <Text style={[styles.botonChicoTexto, styles.resaltado]}>{hora} ✕</Text>
                 </Pressable>
-                {reminderTime && (
-                  <Pressable onPress={() => setReminderTime(null)} style={styles.botonChico}>
-                    <Text style={styles.botonChicoTexto}>Quitar</Text>
-                  </Pressable>
-                )}
-              </View>
+              ))}
+              <Pressable onPress={agregarHora} style={styles.botonChico}>
+                <Text style={styles.botonChicoTexto}>{horas.length ? '＋ Otro' : 'Recordarme'}</Text>
+              </Pressable>
             </View>
           )}
 
@@ -175,6 +178,18 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
           </View>
         </Pressable>
       </Pressable>
+
+      {eligiendoDia && (
+        <CalendarModal
+          selected={destino ?? todayKey()}
+          minKey={todayKey()} // no se puede mover al pasado
+          onSelect={(key) => {
+            setDestino(key);
+            setEligiendoDia(false);
+          }}
+          onClose={() => setEligiendoDia(false)}
+        />
+      )}
     </Modal>
   );
 }
@@ -219,6 +234,17 @@ const styles = StyleSheet.create({
   },
   etiqueta: {
     flex: 1,
+    fontFamily: fonts.chalk,
+    fontSize: 20,
+    color: colors.chalk,
+  },
+  avisos: {
+    flexDirection: 'row',
+    flexWrap: 'wrap', // si no caben, siguen en otra línea
+    alignItems: 'center',
+    gap: 8,
+  },
+  etiquetaAvisos: {
     fontFamily: fonts.chalk,
     fontSize: 20,
     color: colors.chalk,

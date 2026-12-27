@@ -33,6 +33,10 @@ export default function TabsLayout() {
         name="libreta"
         options={{ title: 'Libreta', tabBarIcon: icono('notebook-outline') }}
       />
+      <Tabs.Screen
+        name="cumples"
+        options={{ title: 'Cumpleaños', tabBarIcon: icono('cake-variant-outline') }}
+      />
     </Tabs>
   );
 }

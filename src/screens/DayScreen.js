@@ -10,6 +10,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
+import CalendarModal from '../components/CalendarModal';
+import CumplesDelDia from '../components/CumplesDelDia';
 import DayHeader from '../components/DayHeader';
 import Screen from '../components/Screen';
 import TaskList from '../components/TaskList';
@@ -18,6 +20,7 @@ import { addDays, formatDayLabel, getDayStatus, todayKey } from '../utils/dates'
 export default function DayScreen() {
   const { dia, ir, nuevo } = useLocalSearchParams();
   const [dateKey, setDateKey] = useState(dia ?? todayKey()); // el día que estamos viendo
+  const [calendario, setCalendario] = useState(false); // ¿está abierto?
   const inputRef = useRef(null); // "agarra" el campo de texto para abrir el teclado
 
   // Llegaste desde la búsqueda: mostrar ese día.
@@ -44,13 +47,25 @@ export default function DayScreen() {
         onPrev={() => setDateKey((actual) => addDays(actual, -1))}
         onNext={() => setDateKey((actual) => addDays(actual, 1))}
         onToday={() => setDateKey(todayKey())}
+        onCalendar={() => setCalendario(true)}
       />
+      <CumplesDelDia dateKey={dateKey} />
       <TaskList
         dateKey={dateKey}
         readOnly={status === 'past'}
         emptyText="Sin pendientes para este día"
         inputRef={inputRef}
       />
+      {calendario && (
+        <CalendarModal
+          selected={dateKey}
+          onSelect={(key) => {
+            setDateKey(key);
+            setCalendario(false);
+          }}
+          onClose={() => setCalendario(false)}
+        />
+      )}
     </Screen>
   );
 }
