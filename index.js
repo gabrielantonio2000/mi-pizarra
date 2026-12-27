@@ -1,13 +1,9 @@
-import { registerRootComponent } from 'expo';
+// La app: Expo Router arma las pantallas a partir de los archivos de src/app.
+import 'expo-router/entry';
+
 import { registerWidgetTaskHandler } from 'react-native-android-widget';
 
-import App from './App';
 import { widgetTaskHandler } from './src/widget/widgetTaskHandler';
-
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
 
 // El widget: Android llama a este manejador en segundo plano, aunque la app esté cerrada.
 registerWidgetTaskHandler(widgetTaskHandler);

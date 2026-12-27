@@ -7,7 +7,7 @@
 //
 // Props:
 //   task      -> el pendiente que se edita: { id, text, done, reminderTime? }
-//   dateKey   -> el día en que está el pendiente ahora
+//   dateKey   -> el día en que está el pendiente ahora (null = sin fecha)
 //   onSave    -> recibe { text, reminderTime, toKey } cuando tocas "Guardar"
 //   onDelete  -> se llama cuando confirmas "Borrar"
 //   onClose   -> cerrar sin cambios ("Cancelar", tocar fuera o botón atrás de Android)
@@ -24,7 +24,7 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
   // Borrador local: nada de esto toca la lista hasta "Guardar".
   const [texto, setTexto] = useState(task.text);
   const [reminderTime, setReminderTime] = useState(task.reminderTime ?? null); // "18:00" o null
-  const [destino, setDestino] = useState(dateKey); // día al que irá el pendiente
+  const [destino, setDestino] = useState(dateKey); // día al que irá (null = sin fecha)
 
   const sePuedeGuardar = texto.trim().length > 0;
   const seMueve = destino !== dateKey;
@@ -60,11 +60,17 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
   function elegirDia() {
     Keyboard.dismiss();
     DateTimePickerAndroid.open({
-      value: fromDateKey(destino),
+      value: fromDateKey(destino ?? todayKey()),
       mode: 'date',
       minimumDate: fromDateKey(todayKey()), // no se puede mover al pasado
       onValueChange: (_evento, fecha) => setDestino(toDateKey(fecha)),
     });
+  }
+
+  // Pasa a la lista "Sin fecha". Sin día no puede haber recordatorio.
+  function quitarFecha() {
+    setDestino(null);
+    setReminderTime(null);
   }
 
   function guardar() {
@@ -112,29 +118,40 @@ export default function EditTaskModal({ task, dateKey, onSave, onDelete, onClose
             selectionColor={colors.chalkDim}
           />
 
-          {/* Fila del recordatorio */}
-          <View style={styles.fila}>
-            <Text style={styles.etiqueta}>🔔 {reminderTime ?? 'Sin recordatorio'}</Text>
-            <View style={styles.derecha}>
-              <Pressable onPress={elegirHora} style={styles.botonChico}>
-                <Text style={styles.botonChicoTexto}>{reminderTime ? 'Cambiar' : 'Recordarme'}</Text>
-              </Pressable>
-              {reminderTime && (
-                <Pressable onPress={() => setReminderTime(null)} style={styles.botonChico}>
-                  <Text style={styles.botonChicoTexto}>Quitar</Text>
+          {/* Fila del recordatorio (solo si tiene día) */}
+          {destino !== null && (
+            <View style={styles.fila}>
+              <Text style={styles.etiqueta}>🔔 {reminderTime ?? 'Sin recordatorio'}</Text>
+              <View style={styles.derecha}>
+                <Pressable onPress={elegirHora} style={styles.botonChico}>
+                  <Text style={styles.botonChicoTexto}>{reminderTime ? 'Cambiar' : 'Recordarme'}</Text>
                 </Pressable>
-              )}
+                {reminderTime && (
+                  <Pressable onPress={() => setReminderTime(null)} style={styles.botonChico}>
+                    <Text style={styles.botonChicoTexto}>Quitar</Text>
+                  </Pressable>
+                )}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Fila del día */}
           <View style={styles.fila}>
             <Text style={[styles.etiqueta, seMueve && styles.resaltado]}>
-              📅 {formatDayLabel(destino)}
+              📅 {destino === null ? 'Sin fecha' : formatDayLabel(destino)}
             </Text>
-            <Pressable onPress={elegirDia} style={styles.botonChico}>
-              <Text style={styles.botonChicoTexto}>Mover de día</Text>
-            </Pressable>
+            <View style={styles.derecha}>
+              <Pressable onPress={elegirDia} style={styles.botonChico}>
+                <Text style={styles.botonChicoTexto}>
+                  {destino === null ? 'Poner fecha' : 'Mover'}
+                </Text>
+              </Pressable>
+              {destino !== null && (
+                <Pressable onPress={quitarFecha} style={styles.botonChico}>
+                  <Text style={styles.botonChicoTexto}>Quitar</Text>
+                </Pressable>
+              )}
+            </View>
           </View>
           {seMueve && <Text style={styles.nota}>Se moverá al guardar</Text>}
 

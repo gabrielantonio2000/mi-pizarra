@@ -15,6 +15,7 @@ export const colors = {
 
   // Tiza
   chalk: '#f2efe4', // blanco tiza
+  chalkSoft: 'rgba(242, 239, 228, 0.75)', // tiza suave (textos de apoyo que hay que leer)
   chalkDim: 'rgba(242, 239, 228, 0.5)', // tiza tenue (textos secundarios, bordes)
   chalkFaint: 'rgba(242, 239, 228, 0.15)', // casi borrada (fondos de botones)
   chalkYellow: '#f3df8a', // tiza amarilla (resaltar)
@@ -24,6 +25,6 @@ export const colors = {
 };
 
 export const fonts = {
-  // Nombre con el que se registra la fuente en App.js
+  // Nombre con el que se registra la fuente en src/app/_layout.js
   chalk: 'PatrickHand_400Regular',
 };

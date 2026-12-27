@@ -7,27 +7,29 @@
 //
 // (reminderTime solo aparece si tiene recordatorio.)
 //
+// dateKey es el día ("2026-12-10"), o null para la lista "Sin fecha".
+// Por eso las consultas usan "date IS ?": en SQL, "= NULL" nunca es verdadero.
+//
 // La app y el widget usan estas mismas funciones, así siempre ven los mismos datos.
 //
 // Los "?" de las consultas se rellenan con los valores de la lista. Nunca pegamos el
 // texto del usuario dentro del SQL: así un apóstrofo no rompe nada.
 
 import { getDayStatus } from '../utils/dates';
+import { nuevoId } from '../utils/ids';
 import { escribir, getDb } from './db';
-
-// Crea un id corto y único, por ejemplo "lq2k3x9a"
-function nuevoId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-}
 
 // Los días pasados son de solo lectura: si alguien intenta cambiarlos, avisamos.
 function asegurarEditable(dateKey) {
-  if (getDayStatus(dateKey) === 'past') {
+  if (dateKey !== null && getDayStatus(dateKey) === 'past') {
     throw new Error(`El día ${dateKey} ya pasó y es de solo lectura.`);
   }
 }
 
 // ---------- Consultas internas ----------
+
+const COLUMNAS = `id, text, done,
+  (SELECT MIN(time) FROM reminders WHERE task_id = tasks.id) AS reminder_time`;
 
 // Fila de la base -> pendiente como lo usa la app
 function aPendiente({ id, text, done, reminder_time: reminderTime }) {
@@ -38,10 +40,9 @@ function aPendiente({ id, text, done, reminder_time: reminderTime }) {
 
 async function leerDia(db, dateKey) {
   const filas = await db.getAllAsync(
-    `SELECT id, text, done,
-            (SELECT MIN(time) FROM reminders WHERE task_id = tasks.id) AS reminder_time
+    `SELECT ${COLUMNAS}
      FROM tasks
-     WHERE date = ?
+     WHERE date IS ?
      ORDER BY position`,
     [dateKey]
   );
@@ -51,7 +52,7 @@ async function leerDia(db, dateKey) {
 // Posición para agregar algo al final de la lista de un día
 async function siguientePosicion(db, dateKey) {
   const { siguiente } = await db.getFirstAsync(
-    'SELECT COALESCE(MAX(position), 0) + 1 AS siguiente FROM tasks WHERE date = ?',
+    'SELECT COALESCE(MAX(position), 0) + 1 AS siguiente FROM tasks WHERE date IS ?',
     [dateKey]
   );
   return siguiente;
@@ -71,6 +72,16 @@ async function modificarDia(dateKey, cambio) {
 // Lista de pendientes de un día (puede estar vacía).
 export async function getTasks(dateKey) {
   return leerDia(await getDb(), dateKey);
+}
+
+// TODOS los pendientes, con su día en "date". Los usan la búsqueda y los recordatorios.
+// Primero los que no tienen fecha y luego del día más nuevo al más viejo.
+export async function getAllTasks() {
+  const db = await getDb();
+  const filas = await db.getAllAsync(
+    `SELECT ${COLUMNAS}, date FROM tasks ORDER BY date IS NOT NULL, date DESC, position`
+  );
+  return filas.map((fila) => ({ ...aPendiente(fila), date: fila.date }));
 }
 
 // Busca un pendiente en un día (o null).
@@ -95,7 +106,7 @@ export async function addTask(dateKey, text) {
 // reminderTime: "HH:MM" para poner recordatorio, o null para quitarlo.
 export async function updateTask(dateKey, id, cambios) {
   return modificarDia(dateKey, async (db) => {
-    const existe = await db.getFirstAsync('SELECT id FROM tasks WHERE id = ? AND date = ?', [
+    const existe = await db.getFirstAsync('SELECT id FROM tasks WHERE id = ? AND date IS ?', [
       id,
       dateKey,
     ]);
@@ -119,30 +130,32 @@ export async function updateTask(dateKey, id, cambios) {
 
 // Mueve un pendiente de un día a otro (queda al final de la lista del día nuevo).
 // Sus avisos lo siguen solos, porque están unidos al pendiente y no al día.
+// Si pasa a "Sin fecha" (toKey null) los pierde: sin día no se sabe cuándo avisar.
 export async function moveTask(fromKey, id, toKey) {
   if (fromKey === toKey) return;
   asegurarEditable(fromKey);
   asegurarEditable(toKey);
   await escribir(async (db) => {
-    await db.runAsync('UPDATE tasks SET date = ?, position = ? WHERE id = ? AND date = ?', [
+    await db.runAsync('UPDATE tasks SET date = ?, position = ? WHERE id = ? AND date IS ?', [
       toKey,
       await siguientePosicion(db, toKey),
       id,
       fromKey,
     ]);
+    if (toKey === null) await db.runAsync('DELETE FROM reminders WHERE task_id = ?', [id]);
   });
 }
 
 // Marca o desmarca un pendiente como hecho.
 export async function toggleTask(dateKey, id) {
   return modificarDia(dateKey, (db) =>
-    db.runAsync('UPDATE tasks SET done = 1 - done WHERE id = ? AND date = ?', [id, dateKey])
+    db.runAsync('UPDATE tasks SET done = 1 - done WHERE id = ? AND date IS ?', [id, dateKey])
   );
 }
 
 // Borra un pendiente (y sus avisos, por el CASCADE).
 export async function deleteTask(dateKey, id) {
   return modificarDia(dateKey, (db) =>
-    db.runAsync('DELETE FROM tasks WHERE id = ? AND date = ?', [id, dateKey])
+    db.runAsync('DELETE FROM tasks WHERE id = ? AND date IS ?', [id, dateKey])
   );
 }

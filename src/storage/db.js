@@ -43,6 +43,19 @@ const MIGRACIONES = [
     `);
     await importarPendientesAntiguos(db);
   },
+
+  // Versión 2: libreta
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE notes (
+        id         TEXT PRIMARY KEY NOT NULL,
+        title      TEXT NOT NULL,
+        body       TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+  },
 ];
 
 async function migrar(db) {
@@ -80,6 +93,21 @@ export function getDb() {
   return promesaDb;
 }
 
+// ---------- Avisar cambios ----------
+
+const oyentes = new Set();
+
+// Registra una función que se llama después de cada cambio guardado.
+// Devuelve otra función para dejar de escuchar.
+export function alCambiar(oyente) {
+  oyentes.add(oyente);
+  return () => oyentes.delete(oyente);
+}
+
+export function avisarCambio() {
+  oyentes.forEach((oyente) => oyente());
+}
+
 // ---------- Escribir ----------
 
 let cola = Promise.resolve();
@@ -93,6 +121,7 @@ export function escribir(cambio) {
     await db.withTransactionAsync(async () => {
       resultado = await cambio(db);
     });
+    avisarCambio();
     return resultado;
   });
   cola = turno.catch(() => {}); // un error no detiene a los que siguen en la fila

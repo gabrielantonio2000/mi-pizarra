@@ -20,6 +20,9 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
   - Botón **＋** que abre la app lista para escribir.
   - Tocar la fecha abre la app.
   - Se actualiza al hacer cambios en la app y al cambiar de día.
+- **📋 Sin fecha** *(v2.0)*: pendientes que se quedan en la lista hasta que los hagas o les pongas un día.
+- **📓 Libreta** *(v2.0)*: notas con título y texto que se guardan solas.
+- **🔍 Búsqueda** *(v2.0)*: encuentra pendientes y notas sin importar mayúsculas ni tildes.
 - **Sin internet ni cuentas**: todo se guarda en el teléfono.
 
 ## 🛠️ Tecnologías
@@ -28,6 +31,7 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
 |---|---|
 | [React Native](https://reactnative.dev/) + [Expo](https://expo.dev/) (SDK 58) | Base de la app, en JavaScript |
 | [react-native-android-widget](https://github.com/sAleksovski/react-native-android-widget) | Widget de pantalla de inicio |
+| [expo-router](https://docs.expo.dev/router/introduction/) | Navegación entre secciones |
 | [expo-sqlite](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/) | Base de datos local (SQLite) |
 | [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/) | Solo para traspasar los datos de las versiones 1.x |
 | [expo-notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) | Recordatorios con notificaciones locales |
@@ -41,32 +45,32 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
 
 ```
 mi-pizarra/
-├── App.js                  # Carga la fuente y escucha el enlace del botón ＋ del widget
 ├── index.js                # Registra la app y el manejador del widget
 ├── app.json                # Configuración de Expo, del widget y del esquema mipizarra://
 ├── assets/                 # Ícono de la app en PNG; los dibujos originales están en icono-svg/
+├── tests/                  # Pruebas del almacenamiento y la búsqueda
 └── src/
-    ├── screens/
-    │   └── DayScreen.js        # Pantalla principal: un día y sus pendientes
-    ├── components/
-    │   ├── DayHeader.js        # ◀ fecha ▶ y botón Hoy
-    │   ├── AddTaskInput.js     # Campo para escribir un pendiente
-    │   ├── TaskItem.js         # Un pendiente con su casilla
-    │   ├── EditTaskModal.js    # Ventana para editar o borrar
-    │   └── ChalkboardFrame.js  # Marco de madera y pizarrón
+    ├── app/                # Rutas (Expo Router): cada archivo es una pantalla
+    │   ├── _layout.js          # Raíz: fuente, notificaciones y widget al día
+    │   ├── +native-intent.js   # Traduce el enlace del botón ＋ del widget
+    │   ├── (tabs)/             # Menú de abajo: Días, Sin fecha y Libreta
+    │   ├── nota.js             # Una nota abierta
+    │   └── buscar.js           # Búsqueda
+    ├── screens/            # Contenido de cada pantalla
+    ├── components/         # Piezas reutilizables (lista de pendientes, modal, marco…)
+    ├── hooks/
+    │   └── useConsulta.js      # Lee de la base y se actualiza con cada cambio
     ├── notifications/
     │   └── reminders.js        # Permisos y programar/cancelar recordatorios
     ├── storage/
     │   ├── db.js               # Abre la base SQLite y crea o actualiza sus tablas (migraciones)
     │   ├── importarAntiguos.js # Traspasa los pendientes de las versiones 1.x
-    │   └── tasks.js            # Guardar, leer y mover pendientes
-    ├── utils/
-    │   └── dates.js            # Fechas: claves AAAA-MM-DD, pasado/hoy/futuro, etiquetas
-    ├── widget/
-    │   ├── PizarraWidget.js    # Cómo se ve el widget
-    │   ├── widgetTaskHandler.js# Qué pasa al tocar el widget (corre en segundo plano)
-    │   └── updateWidget.js     # La app pide redibujar el widget
-    └── theme.js                # Colores y fuente en un solo lugar
+    │   ├── tasks.js            # Pendientes (con y sin fecha)
+    │   ├── notes.js            # Notas de la libreta
+    │   └── search.js           # Búsqueda en pendientes y notas
+    ├── utils/              # Fechas, textos e ids
+    ├── widget/             # Widget de la pantalla de inicio
+    └── theme.js            # Colores y fuente en un solo lugar
 ```
 
 Los datos se guardan en el teléfono, en una base SQLite (`recordatorios.db`):
@@ -75,6 +79,7 @@ Los datos se guardan en el teléfono, en una base SQLite (`recordatorios.db`):
 |---|---|
 | `tasks` | Pendientes: texto, fecha, si está hecho y su orden |
 | `reminders` | Avisos de cada pendiente (`HH:MM`) |
+| `notes` | Notas de la libreta: título y texto |
 
 Para cambiar las tablas, agrega una migración nueva al final de la lista en `src/storage/db.js`; no modifiques las ya publicadas.
 
@@ -88,6 +93,8 @@ npm test
 
 - La primera vez, Android pide permiso para mostrar notificaciones.
 - Para que lleguen **a la hora exacta**, permite *Alarmas y recordatorios* para Recordatorios (la app ofrece abrir ese ajuste). Sin ese permiso pueden llegar con unos minutos de retraso.
+- Suena como **alarma** durante 30 segundos, con el volumen de alarma del teléfono. Se detiene al descartar o abrir la notificación.
+- El sonido se genera con `node scripts/crear-alarma.mjs`.
 - Cada pendiente tiene como máximo un recordatorio, y solo en hoy o días futuros.
 
 ## 📦 Versiones

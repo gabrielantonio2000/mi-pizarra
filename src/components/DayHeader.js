@@ -1,5 +1,5 @@
 // Encabezado con la fecha y la navegación entre días:   ◀  Jueves 10 dic  ▶
-//                                                            [ Hoy ]
+//                                                            [ Hoy ]        (lupa)
 // Props:
 //   label     -> texto de la fecha, ej. "Jueves 10 dic"
 //   isToday   -> true si estamos viendo hoy (entonces el botón "Hoy" se apaga)
@@ -10,6 +10,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '../theme';
+import SearchButton from './SearchButton';
 
 export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
   return (
@@ -26,14 +27,19 @@ export default function DayHeader({ label, isToday, onPrev, onNext, onToday }) {
         </Pressable>
       </View>
 
-      {/* disabled: si ya estamos en hoy, el botón no hace nada y se ve apagado */}
-      <Pressable
-        onPress={onToday}
-        disabled={isToday}
-        style={[styles.botonHoy, isToday && styles.apagado]}
-      >
-        <Text style={styles.botonHoyTexto}>Hoy</Text>
-      </Pressable>
+      <View style={styles.filaHoy}>
+        {/* disabled: si ya estamos en hoy, el botón no hace nada y se ve apagado */}
+        <Pressable
+          onPress={onToday}
+          disabled={isToday}
+          style={[styles.botonHoy, isToday && styles.apagado]}
+        >
+          <Text style={styles.botonHoyTexto}>Hoy</Text>
+        </Pressable>
+        <View style={styles.lupa}>
+          <SearchButton />
+        </View>
+      </View>
     </View>
   );
 }
@@ -49,6 +55,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between', // flechas a los lados, fecha al centro
     alignSelf: 'stretch',
+  },
+  filaHoy: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lupa: {
+    position: 'absolute', // a la derecha, sin descentrar el botón "Hoy"
+    right: 4,
   },
   flecha: {
     fontSize: 26,

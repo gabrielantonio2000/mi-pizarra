@@ -54,10 +54,12 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
+          "sounds": ["./assets/sonidos/alarma.wav"],
           "color": "#2f4d3b"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-router"
     ]
   }
 }
