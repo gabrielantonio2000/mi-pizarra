@@ -2,7 +2,7 @@
 //
 // Cada día se identifica con una "clave" de texto con formato "AAAA-MM-DD",
 // por ejemplo "2026-12-10". Usamos texto (y no objetos Date) porque:
-//   - se puede guardar directo en AsyncStorage,
+//   - se puede guardar directo en la base de datos,
 //   - se compara fácil ("2026-12-09" < "2026-12-10" funciona como texto),
 //   - no tiene horas ni zonas horarias que confundan.
 

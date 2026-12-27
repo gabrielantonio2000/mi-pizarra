@@ -28,7 +28,8 @@ Hecha con React Native + Expo. Pensada para un Samsung Galaxy S24 Ultra, pero fu
 |---|---|
 | [React Native](https://reactnative.dev/) + [Expo](https://expo.dev/) (SDK 58) | Base de la app, en JavaScript |
 | [react-native-android-widget](https://github.com/sAleksovski/react-native-android-widget) | Widget de pantalla de inicio |
-| [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/) | Almacenamiento local |
+| [expo-sqlite](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/) | Base de datos local (SQLite) |
+| [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/) | Solo para traspasar los datos de las versiones 1.x |
 | [expo-notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) | Recordatorios con notificaciones locales |
 | [@react-native-community/datetimepicker](https://docs.expo.dev/versions/v58.0.0/sdk/date-time-picker/) | Selectores nativos de fecha y hora |
 | [react-native-safe-area-context](https://github.com/AppAndFlow/react-native-safe-area-context) | Respetar las barras del sistema |
@@ -56,7 +57,9 @@ mi-pizarra/
     ├── notifications/
     │   └── reminders.js        # Permisos y programar/cancelar recordatorios
     ├── storage/
-    │   └── tasks.js            # Guardar, leer y mover pendientes por día
+    │   ├── db.js               # Abre la base SQLite y crea o actualiza sus tablas (migraciones)
+    │   ├── importarAntiguos.js # Traspasa los pendientes de las versiones 1.x
+    │   └── tasks.js            # Guardar, leer y mover pendientes
     ├── utils/
     │   └── dates.js            # Fechas: claves AAAA-MM-DD, pasado/hoy/futuro, etiquetas
     ├── widget/
@@ -66,13 +69,19 @@ mi-pizarra/
     └── theme.js                # Colores y fuente en un solo lugar
 ```
 
-Los datos se guardan en AsyncStorage bajo una sola clave, con una lista por fecha:
+Los datos se guardan en el teléfono, en una base SQLite (`recordatorios.db`):
 
-```json
-{
-  "2026-12-10": [{ "id": "k3x9a", "text": "Comprar pan", "done": false }],
-  "2026-12-11": [{ "id": "p2m7q", "text": "Darle de comer al perro", "done": false, "reminderTime": "18:00" }]
-}
+| Tabla | Qué guarda |
+|---|---|
+| `tasks` | Pendientes: texto, fecha, si está hecho y su orden |
+| `reminders` | Avisos de cada pendiente (`HH:MM`) |
+
+Para cambiar las tablas, agrega una migración nueva al final de la lista en `src/storage/db.js`; no modifiques las ya publicadas.
+
+El almacenamiento tiene pruebas que corren en la PC, sin teléfono (Node 24 o superior):
+
+```bash
+npm test
 ```
 
 ## 🔔 Recordatorios

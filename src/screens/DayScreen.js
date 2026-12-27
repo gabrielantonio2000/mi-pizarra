@@ -9,7 +9,7 @@
 //                    Al cambiar, la pantalla va a Hoy y abre el teclado.
 
 import { useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, StyleSheet, Text, ToastAndroid } from 'react-native';
+import { Alert, AppState, FlatList, StyleSheet, Text, ToastAndroid } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AddTaskInput from '../components/AddTaskInput';
@@ -61,9 +61,20 @@ export default function DayScreen({ newTaskSignal = 0 }) {
     // Si cambias de día antes de que termine la lectura, esta bandera
     // evita que una respuesta vieja pise la lista del día nuevo.
     let cancelado = false;
-    getTasks(dateKey).then((lista) => {
-      if (!cancelado) setTasks(lista);
-    });
+    getTasks(dateKey)
+      .then((lista) => {
+        if (!cancelado) setTasks(lista);
+      })
+      .catch((error) => {
+        // Mejor avisar que mostrar una lista vacía: parecería que se borró todo.
+        console.warn('No se pudieron leer los pendientes', error);
+        if (!cancelado) {
+          Alert.alert(
+            'No se pudieron leer tus pendientes',
+            'No desinstales la app: tus datos siguen en el teléfono. Ciérrala y vuelve a abrirla.'
+          );
+        }
+      });
     // Esta función de "limpieza" se ejecuta justo antes del próximo cambio de día.
     return () => {
       cancelado = true;
