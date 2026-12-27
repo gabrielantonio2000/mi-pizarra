@@ -73,7 +73,7 @@ export async function ensureReminderPermissions() {
   if (status !== 'granted') {
     Alert.alert(
       'Notificaciones desactivadas',
-      'Para recibir recordatorios, activa las notificaciones de Mi Pizarra en Ajustes > Aplicaciones > Mi Pizarra > Notificaciones.'
+      'Para recibir recordatorios, activa las notificaciones de Recordatorios en Ajustes > Aplicaciones > Recordatorios > Notificaciones.'
     );
     return false;
   }
@@ -85,7 +85,7 @@ export async function ensureReminderPermissions() {
       avisoAlarmasMostrado = true;
       Alert.alert(
         'Avisos a la hora exacta',
-        'Para que el recordatorio llegue justo a la hora, permite "Alarmas y recordatorios" para Mi Pizarra. Sin ese permiso puede llegar con unos minutos de retraso.',
+        'Para que el recordatorio llegue justo a la hora, permite "Alarmas y recordatorios" para Recordatorios. Sin ese permiso puede llegar con unos minutos de retraso.',
         [
           { text: 'Ahora no', style: 'cancel' },
           {
@@ -118,7 +118,7 @@ export async function syncReminder(dateKey, task, taskId = task?.id) {
     await Notifications.scheduleNotificationAsync({
       identifier: id,
       content: {
-        title: '🔔 Mi Pizarra',
+        title: '🔔 Recordatorios',
         body: task.text,
         data: { dateKey, taskId },
       },

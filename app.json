@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Mi Pizarra",
+    "name": "Recordatorios",
     "slug": "mi-pizarra",
     "scheme": "mipizarra",
     "version": "1.1.0",
@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#8a5a33",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -35,7 +35,7 @@
           "widgets": [
             {
               "name": "Pizarra",
-              "label": "Mi Pizarra",
+              "label": "Recordatorios",
               "description": "Tus pendientes de hoy",
               "minWidth": "250dp",
               "minHeight": "180dp",
@@ -48,7 +48,7 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      ["expo-notifications", { "color": "#2f4d3b" }]
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#2f4d3b" }]
     ]
   }
 }

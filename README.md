@@ -1,4 +1,4 @@
-# 🟩 Mi Pizarra
+# 🟩 Recordatorios: Mi Pizarra
 
 App de pendientes **por día** para Android, con estilo de pizarra escolar (fondo verde, letra de tiza y marco de madera) y un **widget** para la pantalla de inicio.
 
@@ -43,6 +43,7 @@ mi-pizarra/
 ├── App.js                  # Carga la fuente y escucha el enlace del botón ＋ del widget
 ├── index.js                # Registra la app y el manejador del widget
 ├── app.json                # Configuración de Expo, del widget y del esquema mipizarra://
+├── assets/                 # Ícono de la app en PNG; los dibujos originales están en icono-svg/
 └── src/
     ├── screens/
     │   └── DayScreen.js        # Pantalla principal: un día y sus pendientes
@@ -77,7 +78,7 @@ Los datos se guardan en AsyncStorage bajo una sola clave, con una lista por fech
 ## 🔔 Recordatorios
 
 - La primera vez, Android pide permiso para mostrar notificaciones.
-- Para que lleguen **a la hora exacta**, permite *Alarmas y recordatorios* para Mi Pizarra (la app ofrece abrir ese ajuste). Sin ese permiso pueden llegar con unos minutos de retraso.
+- Para que lleguen **a la hora exacta**, permite *Alarmas y recordatorios* para Recordatorios (la app ofrece abrir ese ajuste). Sin ese permiso pueden llegar con unos minutos de retraso.
 - Cada pendiente tiene como máximo un recordatorio, y solo en hoy o días futuros.
 
 ## 📦 Versiones
@@ -121,7 +122,7 @@ Instala una versión que lleva todo el código adentro. El archivo queda en `and
 ## 🧩 Agregar el widget
 
 1. Mantén presionado un espacio vacío de la pantalla de inicio.
-2. Toca **Widgets** y busca **Mi Pizarra**.
+2. Toca **Widgets** y busca **Recordatorios**.
 3. Agrégalo (tamaño recomendado 4×3; se puede redimensionar).
 
 Android actualiza los widgets solo cada 30 minutos como máximo: después de medianoche puede tardar un poco en mostrar la fecha nueva. Abrir la app lo actualiza al instante.

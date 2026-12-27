@@ -49,7 +49,7 @@ export function PizarraWidget({ dateLabel, tasks }) {
           <TextWidget
             text={dateLabel}
             clickAction="OPEN_APP"
-            accessibilityLabel="Abrir Mi Pizarra"
+            accessibilityLabel="Abrir Recordatorios"
             style={{ flex: 1, fontFamily: fonts.chalk, fontSize: 24, color: colors.chalk }}
           />
           <TextWidget
